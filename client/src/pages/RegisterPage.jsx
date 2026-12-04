@@ -45,6 +45,7 @@ export default function RegisterPage() {
 
   const [units, setUnits] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(true);
+  const [registrationScope, setRegistrationScope] = useState('sector'); // 'sector' | 'division'
 
   const [formData, setFormData] = useState({
     name: '',
@@ -111,7 +112,7 @@ export default function RegisterPage() {
       return;
     }
 
-    if (!formData.unit) {
+    if (registrationScope === 'sector' && !formData.unit) {
       setFormError('Please select your SECTOR');
       return;
     }
@@ -121,13 +122,15 @@ export default function RegisterPage() {
       return;
     }
 
+    const submittedUnit = registrationScope === 'division' ? 'Division' : formData.unit;
+
     setSubmitting(true);
 
     try {
       const res = await apiRegisterCandidate({
         name: formData.name.trim(),
         phone: cleanPhone,
-        unit: formData.unit,
+        unit: submittedUnit,
         role: formData.role,
       });
 
@@ -341,32 +344,81 @@ export default function RegisterPage() {
                   </span>
                 </div>
 
-                {/* Sector Dropdown */}
+                {/* Sector vs Division Toggle */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                    SECTOR <span className="text-red-500">*</span>
+                    Category <span className="text-red-500">*</span>
                   </label>
-                  <div className="relative">
-                    <Building className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <select
-                      name="unit"
-                      required
-                      value={formData.unit}
-                      onChange={handleChange}
-                      disabled={loadingUnits}
-                      className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all appearance-none cursor-pointer"
+                  <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-2xl border border-gray-200">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRegistrationScope('sector');
+                        setFormData((prev) => ({
+                          ...prev,
+                          unit: prev.unit && prev.unit !== 'Division' ? prev.unit : (units[0]?.name || ''),
+                        }));
+                        setFormError('');
+                      }}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all touch-manipulation ${
+                        registrationScope === 'sector'
+                          ? 'bg-emerald-800 text-white shadow-sm'
+                          : 'text-gray-600 hover:text-gray-900'
+                      }`}
                     >
-                      <option value="">
-                        {loadingUnits ? 'Loading sectors...' : '— Select Your SECTOR —'}
-                      </option>
-                      {units.map((u) => (
-                        <option key={u._id} value={u.name}>
-                          {u.name} {u.code ? `(${u.code})` : ''}
-                        </option>
-                      ))}
-                    </select>
+                      Sector
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRegistrationScope('division');
+                        setFormData((prev) => ({ ...prev, unit: 'Division' }));
+                        setFormError('');
+                      }}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all touch-manipulation ${
+                        registrationScope === 'division'
+                          ? 'bg-emerald-800 text-white shadow-sm'
+                          : 'text-gray-600 hover:text-gray-900'
+                      }`}
+                    >
+                      Division
+                    </button>
                   </div>
                 </div>
+
+                {/* Sector Dropdown (only shown when Sector is selected) */}
+                {registrationScope === 'sector' ? (
+                  <div>
+                    <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
+                      SECTOR <span className="text-red-500">*</span>
+                    </label>
+                    <div className="relative">
+                      <Building className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <select
+                        name="unit"
+                        required
+                        value={formData.unit}
+                        onChange={handleChange}
+                        disabled={loadingUnits}
+                        className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all appearance-none cursor-pointer"
+                      >
+                        <option value="">
+                          {loadingUnits ? 'Loading sectors...' : '— Select Your SECTOR —'}
+                        </option>
+                        {units.map((u) => (
+                          <option key={u._id} value={u.name}>
+                            {u.name} {u.code ? `(${u.code})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 font-medium flex items-center space-x-2">
+                    <Building className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+                    <span>Registering directly under Division level (no specific sector required).</span>
+                  </div>
+                )}
 
                 {/* Role Dropdown — REQUIRED NEW FIELD */}
                 <div>

@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { apiCheckInCandidate } from '../utils/api';
+import { useSettings } from '../context/SettingsContext';
 import { Html5QrcodeScanner } from 'html5-qrcode';
 import {
   QrCode,
@@ -16,10 +17,12 @@ import {
   History,
   Volume2,
   VolumeX,
+  Play,
+  Sliders,
+  RotateCcw,
 } from 'lucide-react';
 
 // ─── Mobile-safe Web Audio API helpers ───────────────────────────────────────
-// A single AudioContext is created lazily on the first user gesture and reused.
 let sharedAudioCtx = null;
 
 const getAudioCtx = () => {
@@ -38,12 +41,6 @@ const unlockAudio = () => {
   }
 };
 
-/**
- * playBeep(type)
- *   'success'  — crisp ascending two-note chime  (D5 → A5, sine, ~300 ms)
- *   'warning'  — double low buzz (sawtooth 220 Hz × 2, ~500 ms)
- *   'error'    — descending low buzz (sawtooth 220→165 Hz, ~400 ms)
- */
 const playBeep = (type = 'success') => {
   try {
     const ctx = getAudioCtx();
@@ -53,7 +50,6 @@ const playBeep = (type = 'success') => {
     const now = ctx.currentTime;
 
     if (type === 'success') {
-      // Note 1: D5 (587 Hz), 0–150 ms
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
@@ -65,7 +61,6 @@ const playBeep = (type = 'success') => {
       osc1.start(now);
       osc1.stop(now + 0.15);
 
-      // Note 2: A5 (880 Hz), 160–320 ms
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
@@ -77,7 +72,6 @@ const playBeep = (type = 'success') => {
       osc2.start(now + 0.16);
       osc2.stop(now + 0.36);
     } else if (type === 'warning') {
-      // Double low buzz for already-scanned
       [0, 0.22].forEach((offset) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -91,7 +85,6 @@ const playBeep = (type = 'success') => {
         osc.stop(now + offset + 0.18);
       });
     } else {
-      // Error: descending buzz
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sawtooth';
@@ -105,128 +98,267 @@ const playBeep = (type = 'success') => {
       osc.stop(now + 0.4);
     }
   } catch (e) {
-    // silence audio errors silently
+    // silence audio errors
   }
 };
 
-// ─── Male Voice Announcement (Web Speech API) ───────────────────────────────
-const MALE_VOICE_KEYWORDS = [
-  'male',
-  'daniel',
-  'rishi',
-  'alex',
-  'david',
-  'mark',
-  'george',
-  'ravi',
-  'prabhat',
-  'james',
-  'thomas',
-  'arthur',
-  'guy',
-  'ryan',
-  'liam',
-  'madhur',
+// ─── TTS Voice Selection & Template Engine (Web Speech API) ───────────────────
+const LS_KEYS = {
+  voiceURI: 'ssf_tts_voice_uri',
+  pitch: 'ssf_tts_pitch',
+  rate: 'ssf_tts_rate',
+  template: 'ssf_tts_template',
+  muted: 'ssf_tts_muted',
+};
+
+const DEFAULT_TEMPLATE = 'Welcome {name} from {sector} sector to {event}';
+
+const MALE_KEYWORDS = [
+  'male', 'daniel', 'rishi', 'alex', 'david', 'mark', 'george',
+  'ravi', 'prabhat', 'james', 'thomas', 'arthur', 'guy', 'ryan',
+  'liam', 'madhur', 'christopher', 'eric', 'roger', 'andrew',
 ];
 
-const selectMaleVoice = (voices, isMalayalam) => {
-  if (!voices || voices.length === 0) return { voice: null, matchedMale: false };
+const FEMALE_KEYWORDS = [
+  'female', 'samantha', 'victoria', 'karen', 'moira', 'tessa', 'fiona',
+  'zira', 'hazel', 'susan', 'linda', 'veena', 'lekha', 'heera', 'kalpana',
+  'neerja', 'swara', 'sohna', 'aria', 'jenny', 'michelle', 'emma', 'olivia',
+];
 
-  if (isMalayalam) {
+const PERSONA_PRESETS = [
+  { id: 'natural', label: 'Natural', pitch: 1.0, rate: 1.0 },
+  { id: 'deep-male', label: 'Deep Male', pitch: 0.82, rate: 0.95 },
+  { id: 'warm-female', label: 'Warm Female', pitch: 1.15, rate: 0.98 },
+  { id: 'crisp-gate', label: 'Fast Gate', pitch: 1.0, rate: 1.15 },
+];
+
+const TEMPLATE_CHIPS = [
+  { label: '+ Name', token: '{name}' },
+  { label: '+ Sector', token: '{sector}' },
+  { label: '+ Division', token: '{division}' },
+  { label: '+ Event', token: '{event}' },
+  { label: '+ Address', token: '{address}' },
+];
+
+const classifyVoice = (voice) => {
+  const n = (voice?.name || '').toLowerCase();
+  if (MALE_KEYWORDS.some((kw) => n.includes(kw))) return 'male';
+  if (FEMALE_KEYWORDS.some((kw) => n.includes(kw))) return 'female';
+  return 'other';
+};
+
+const formatLangLabel = (lang = '') => {
+  const l = lang.toLowerCase();
+  if (l.startsWith('en-in')) return 'English (India)';
+  if (l.startsWith('ml')) return 'Malayalam';
+  if (l.startsWith('en-gb')) return 'English (UK)';
+  if (l.startsWith('en-us')) return 'English (US)';
+  if (l.startsWith('hi')) return 'Hindi';
+  return lang || 'Default';
+};
+
+const selectAutoMaleVoice = (voices, hasMalayalam) => {
+  if (!voices || voices.length === 0) return { voice: null, matchedMale: false };
+  if (hasMalayalam) {
     const mlMale = voices.find(
-      (v) =>
-        v.lang.toLowerCase().startsWith('ml') &&
-        MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
+      (v) => v.lang.toLowerCase().startsWith('ml') && classifyVoice(v) === 'male'
     );
     if (mlMale) return { voice: mlMale, matchedMale: true };
-
     const mlAny = voices.find((v) => v.lang.toLowerCase().startsWith('ml'));
     if (mlAny) return { voice: mlAny, matchedMale: false };
   }
-
   const enMale = voices.find(
-    (v) =>
-      v.lang.toLowerCase().startsWith('en') &&
-      MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
+    (v) => v.lang.toLowerCase().startsWith('en') && classifyVoice(v) === 'male'
   );
   if (enMale) return { voice: enMale, matchedMale: true };
-
-  const anyMale = voices.find((v) =>
-    MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
-  );
+  const anyMale = voices.find((v) => classifyVoice(v) === 'male');
   if (anyMale) return { voice: anyMale, matchedMale: true };
-
   const enFallback = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
   return { voice: enFallback || voices[0], matchedMale: false };
 };
 
-const speakAnnouncement = (name, sector) => {
+const buildAnnouncementText = (template, candidate, settings) => {
+  const tpl = (template && template.trim()) || DEFAULT_TEMPLATE;
+  const vars = {
+    name: candidate?.name || '',
+    sector: candidate?.unit || '',
+    division: settings?.sectorName || 'SSF OMESSERY DIVISION',
+    event: settings?.eventName || '',
+    address: settings?.venue || '',
+    role: candidate?.role || '',
+    ticketid: candidate?.ticketId || '',
+  };
+
+  return tpl
+    .replace(/\{(name|sector|division|event|address|role|ticketId)\}/gi, (_, key) => {
+      return vars[key.toLowerCase()] || '';
+    })
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+};
+
+const speakText = (text, { voiceURI, pitch, rate, voices }) => {
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    if (!text) return;
+
     const synth = window.speechSynthesis;
+    synth.cancel(); // Prevent overlapping speech
 
-    // Cancel any ongoing speech to prevent overlap
-    synth.cancel();
-
-    const cleanName = String(name || '').trim();
-    const cleanSector = String(sector || '').trim();
-    if (!cleanName) return;
-
-    const text = cleanSector ? `${cleanName} from ${cleanSector}` : cleanName;
     const hasMalayalam = /[\u0D00-\u0D7F]/.test(text);
-
     const utterance = new SpeechSynthesisUtterance(text);
-    const voices = synth.getVoices ? synth.getVoices() : [];
-    const { voice, matchedMale } = selectMaleVoice(voices, hasMalayalam);
 
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang || (hasMalayalam ? 'ml-IN' : 'en-IN');
-    } else {
-      utterance.lang = hasMalayalam ? 'ml-IN' : 'en-IN';
+    const allVoices = voices && voices.length > 0 ? voices : synth.getVoices?.() || [];
+    let chosenVoice = null;
+
+    if (voiceURI) {
+      chosenVoice = allVoices.find((v) => v.voiceURI === voiceURI) || null;
     }
 
-    // Use a natural male pitch (lower slightly if falling back to a neutral/female voice)
-    utterance.pitch = matchedMale ? 0.92 : 0.78;
-    utterance.rate = 0.96;
-    utterance.volume = 1;
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+      utterance.lang = chosenVoice.lang || (hasMalayalam ? 'ml-IN' : 'en-IN');
+      utterance.pitch = Number(pitch) || 1.0;
+    } else {
+      const { voice, matchedMale } = selectAutoMaleVoice(allVoices, hasMalayalam);
+      if (voice) {
+        utterance.voice = voice;
+        utterance.lang = voice.lang || (hasMalayalam ? 'ml-IN' : 'en-IN');
+      } else {
+        utterance.lang = hasMalayalam ? 'ml-IN' : 'en-IN';
+      }
+      utterance.pitch = Number(pitch) || (matchedMale ? 0.92 : 0.8);
+    }
 
+    utterance.rate = Number(rate) || 0.98;
+    utterance.volume = 1;
     synth.speak(utterance);
   } catch (e) {
-    // safe fallback if speechSynthesis fails on unsupported device
+    // safe fallback if speechSynthesis is unsupported
   }
 };
 
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function QrCheckInTab() {
+  const { settings } = useSettings();
+
   const [ticketInput, setTicketInput] = useState('');
   const [verifying, setVerifying] = useState(false);
   const [lastResult, setLastResult] = useState(null);
   const [scannerActive, setScannerActive] = useState(false);
   const [scanHistory, setScanHistory] = useState([]);
-  const [voiceMuted, setVoiceMuted] = useState(false);
-  const scannerRef = useRef(null);
-  const scanLockRef = useRef(false); // debounce rapid duplicate scans
-  const voiceMutedRef = useRef(false);
 
+  // Voice Settings state (persisted in localStorage)
+  const [voices, setVoices] = useState([]);
+  const [voiceURI, setVoiceURI] = useState(() => localStorage.getItem(LS_KEYS.voiceURI) || '');
+  const [pitch, setPitch] = useState(() => parseFloat(localStorage.getItem(LS_KEYS.pitch)) || 0.95);
+  const [rate, setRate] = useState(() => parseFloat(localStorage.getItem(LS_KEYS.rate)) || 0.98);
+  const [template, setTemplate] = useState(
+    () => localStorage.getItem(LS_KEYS.template) || DEFAULT_TEMPLATE
+  );
+  const [voiceMuted, setVoiceMuted] = useState(
+    () => localStorage.getItem(LS_KEYS.muted) === 'true'
+  );
+  const [showVoicePanel, setShowVoicePanel] = useState(true);
+
+  const scannerRef = useRef(null);
+  const scanLockRef = useRef(false);
+  const templateInputRef = useRef(null);
+
+  // Refs for latest TTS settings inside scanner callback
+  const ttsConfigRef = useRef({ voiceURI, pitch, rate, template, voiceMuted, voices, settings });
   useEffect(() => {
-    voiceMutedRef.current = voiceMuted;
+    ttsConfigRef.current = { voiceURI, pitch, rate, template, voiceMuted, voices, settings };
+  }, [voiceURI, pitch, rate, template, voiceMuted, voices, settings]);
+
+  // Persist TTS settings in localStorage
+  useEffect(() => {
+    localStorage.setItem(LS_KEYS.voiceURI, voiceURI);
+  }, [voiceURI]);
+  useEffect(() => {
+    localStorage.setItem(LS_KEYS.pitch, String(pitch));
+  }, [pitch]);
+  useEffect(() => {
+    localStorage.setItem(LS_KEYS.rate, String(rate));
+  }, [rate]);
+  useEffect(() => {
+    localStorage.setItem(LS_KEYS.template, template);
+  }, [template]);
+  useEffect(() => {
+    localStorage.setItem(LS_KEYS.muted, String(voiceMuted));
     if (voiceMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
       window.speechSynthesis.cancel();
     }
   }, [voiceMuted]);
 
-  // Preload speechSynthesis voices (Chrome/Android loads voices asynchronously)
+  // Load Web Speech API voices
   useEffect(() => {
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      window.speechSynthesis.getVoices();
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+
+    const loadVoices = () => {
+      const list = synth.getVoices ? synth.getVoices() : [];
+      if (list.length > 0) setVoices(list);
+    };
+
+    loadVoices();
+    if (synth.addEventListener) {
+      synth.addEventListener('voiceschanged', loadVoices);
+    } else {
+      synth.onvoiceschanged = loadVoices;
     }
+
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
+      if (synth.removeEventListener) {
+        synth.removeEventListener('voiceschanged', loadVoices);
+      } else {
+        synth.onvoiceschanged = null;
       }
+      synth.cancel();
     };
   }, []);
+
+  const groupedVoices = useMemo(() => {
+    const groups = { male: [], female: [], other: [] };
+    voices.forEach((v) => {
+      groups[classifyVoice(v)].push(v);
+    });
+    return groups;
+  }, [voices]);
+
+  const handleInsertChip = (token) => {
+    const input = templateInputRef.current;
+    if (!input) {
+      setTemplate((prev) => `${prev}${prev.endsWith(' ') || !prev ? '' : ' '}${token}`);
+      return;
+    }
+    const start = input.selectionStart ?? template.length;
+    const end = input.selectionEnd ?? template.length;
+    const before = template.slice(0, start);
+    const after = template.slice(end);
+    const needsLeadingSpace = before.length > 0 && !before.endsWith(' ');
+    const needsTrailingSpace = after.length > 0 && !after.startsWith(' ');
+    const inserted = `${needsLeadingSpace ? ' ' : ''}${token}${needsTrailingSpace ? ' ' : ''}`;
+    const next = before + inserted + after;
+    setTemplate(next);
+
+    requestAnimationFrame(() => {
+      input.focus();
+      const cursor = before.length + inserted.length;
+      input.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const handleTestVoice = () => {
+    const sampleCandidate = {
+      name: 'Mohammed Fayis',
+      unit: 'Omessery',
+      role: 'President',
+      ticketId: 'SSF-PUT-100201',
+    };
+    const text = buildAnnouncementText(template, sampleCandidate, settings);
+    speakText(text, { voiceURI, pitch, rate, voices });
+  };
 
   // Initialize camera scanner
   useEffect(() => {
@@ -249,18 +381,16 @@ export default function QrCheckInTab() {
           handleVerify(decodedText).finally(() => {
             setTimeout(() => {
               scanLockRef.current = false;
-            }, 2000); // 2-second cooldown between scans
+            }, 2000);
           });
         },
-        () => {} // ignore scan errors
+        () => {}
       );
 
       scannerRef.current = scanner;
-    } else {
-      if (scannerRef.current) {
-        scannerRef.current.clear().catch(() => {});
-        scannerRef.current = null;
-      }
+    } else if (scannerRef.current) {
+      scannerRef.current.clear().catch(() => {});
+      scannerRef.current = null;
     }
 
     return () => {
@@ -290,8 +420,15 @@ export default function QrCheckInTab() {
           });
         } else if (res.success && res.candidate) {
           playBeep('success');
-          if (!voiceMutedRef.current) {
-            speakAnnouncement(res.candidate.name, res.candidate.unit);
+          const cfg = ttsConfigRef.current;
+          if (!cfg.voiceMuted) {
+            const spoken = buildAnnouncementText(cfg.template, res.candidate, cfg.settings);
+            speakText(spoken, {
+              voiceURI: cfg.voiceURI,
+              pitch: cfg.pitch,
+              rate: cfg.rate,
+              voices: cfg.voices,
+            });
           }
           setLastResult({
             type: 'success',
@@ -326,7 +463,6 @@ export default function QrCheckInTab() {
     [ticketInput, verifying]
   );
 
-  // Colour helpers
   const resultColors = {
     success: {
       card: 'bg-gradient-to-br from-emerald-50 to-white border-emerald-300 shadow-emerald-900/10',
@@ -351,6 +487,7 @@ export default function QrCheckInTab() {
     },
   };
   const rc = lastResult ? resultColors[lastResult.type] : null;
+  const speechSupported = typeof window !== 'undefined' && 'speechSynthesis' in window;
 
   return (
     <div className="space-y-6">
@@ -369,13 +506,21 @@ export default function QrCheckInTab() {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => setShowVoicePanel((prev) => !prev)}
+            className="inline-flex items-center space-x-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-gray-200 bg-white text-gray-700 hover:bg-gray-50 transition-all touch-manipulation"
+          >
+            <Sliders className="w-3.5 h-3.5 text-emerald-700" />
+            <span>{showVoicePanel ? 'Hide Voice Settings' : 'Voice Settings'}</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setVoiceMuted((prev) => !prev)}
             className={`inline-flex items-center space-x-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all touch-manipulation ${
               voiceMuted
                 ? 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
                 : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
             }`}
-            title={voiceMuted ? 'Unmute voice announcement' : 'Mute voice announcement'}
           >
             {voiceMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             <span>{voiceMuted ? 'Voice Muted' : 'Voice On'}</span>
@@ -384,7 +529,7 @@ export default function QrCheckInTab() {
           <button
             type="button"
             onClick={() => {
-              unlockAudio(); // unlock AudioContext on the user gesture
+              unlockAudio();
               setScannerActive((prev) => !prev);
             }}
             className={`inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all touch-manipulation ${
@@ -399,14 +544,195 @@ export default function QrCheckInTab() {
         </div>
       </div>
 
+      {/* Voice Settings & Custom Announcement Template Panel */}
+      {showVoicePanel && (
+        <div className="bg-emerald-50/40 p-4 sm:p-5 rounded-3xl border border-emerald-100 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center space-x-2">
+              <Volume2 className="w-4 h-4 text-emerald-700" />
+              <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-950">
+                Voice Settings &amp; Announcement Template
+              </h3>
+            </div>
+
+            {!speechSupported && (
+              <span className="text-[11px] text-amber-700 font-medium">
+                Speech synthesis is not supported in this browser.
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Voice Selector & Test Button */}
+            <div className="lg:col-span-6 space-y-3">
+              <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                Voice &amp; Accent Selection
+              </label>
+              <div className="flex items-center gap-2">
+                <select
+                  value={voiceURI}
+                  onChange={(e) => setVoiceURI(e.target.value)}
+                  disabled={!speechSupported}
+                  className="flex-1 min-w-0 px-3 py-2.5 text-xs bg-white border border-gray-300 rounded-xl font-medium text-gray-800 focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+                >
+                  <option value="">Auto (Recommended Male Voice)</option>
+                  {groupedVoices.male.length > 0 && (
+                    <optgroup label="Male Voices">
+                      {groupedVoices.male.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.name} — {formatLangLabel(v.lang)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {groupedVoices.female.length > 0 && (
+                    <optgroup label="Female Voices">
+                      {groupedVoices.female.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.name} — {formatLangLabel(v.lang)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {groupedVoices.other.length > 0 && (
+                    <optgroup label="Other / System Voices">
+                      {groupedVoices.other.map((v) => (
+                        <option key={v.voiceURI} value={v.voiceURI}>
+                          {v.name} — {formatLangLabel(v.lang)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleTestVoice}
+                  disabled={!speechSupported}
+                  className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-40 flex-shrink-0 touch-manipulation"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>Test Voice</span>
+                </button>
+              </div>
+
+              {/* Persona Presets + Pitch/Rate Sliders */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[10px] font-bold uppercase text-gray-500 mr-1">
+                  Personas:
+                </span>
+                {PERSONA_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setPitch(p.pitch);
+                      setRate(p.rate);
+                    }}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                      Math.abs(pitch - p.pitch) < 0.03 && Math.abs(rate - p.rate) < 0.03
+                        ? 'bg-emerald-800 text-white border-emerald-800'
+                        : 'bg-white text-gray-700 border-gray-200 hover:bg-emerald-50'
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 text-[11px]">
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-0.5">
+                    Pitch ({pitch.toFixed(2)})
+                  </label>
+                  <input
+                    type="range"
+                    min={0.6}
+                    max={1.4}
+                    step={0.05}
+                    value={pitch}
+                    onChange={(e) => setPitch(parseFloat(e.target.value))}
+                    className="w-full accent-emerald-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-gray-600 mb-0.5">
+                    Speed ({rate.toFixed(2)}x)
+                  </label>
+                  <input
+                    type="range"
+                    min={0.7}
+                    max={1.3}
+                    step={0.05}
+                    value={rate}
+                    onChange={(e) => setRate(parseFloat(e.target.value))}
+                    className="w-full accent-emerald-700"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Custom Voice Announcement Template */}
+            <div className="lg:col-span-6 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-[11px] font-bold text-gray-700 uppercase tracking-wider">
+                  Custom Voice Announcement Template
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setTemplate(DEFAULT_TEMPLATE)}
+                  className="inline-flex items-center space-x-1 text-[11px] font-semibold text-gray-500 hover:text-emerald-800"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset</span>
+                </button>
+              </div>
+
+              <input
+                ref={templateInputRef}
+                type="text"
+                value={template}
+                onChange={(e) => setTemplate(e.target.value)}
+                placeholder={DEFAULT_TEMPLATE}
+                className="w-full px-3.5 py-2.5 text-xs bg-white border border-gray-300 rounded-xl text-gray-900 focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+              />
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {TEMPLATE_CHIPS.map((chip) => (
+                  <button
+                    key={chip.token}
+                    type="button"
+                    onClick={() => handleInsertChip(chip.token)}
+                    className="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-lg text-[11px] font-semibold transition-colors touch-manipulation"
+                  >
+                    {chip.label}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-[11px] text-gray-500 italic truncate">
+                Preview:{' '}
+                <span className="text-gray-700 font-medium">
+                  &ldquo;
+                  {buildAnnouncementText(
+                    template,
+                    { name: 'Mohammed Fayis', unit: 'Omessery' },
+                    settings
+                  )}
+                  &rdquo;
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Main Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Camera + Manual Input */}
         <div className="lg:col-span-6 space-y-4">
-          {/* Camera Region */}
           {scannerActive && (
             <div className="bg-white p-3 sm:p-4 rounded-3xl border border-emerald-100 shadow-sm overflow-hidden">
-              {/* html5-qrcode renders into this div */}
               <div
                 id="qr-reader-box"
                 className="w-full max-w-xs mx-auto rounded-2xl overflow-hidden"
@@ -466,7 +792,6 @@ export default function QrCheckInTab() {
             <div
               className={`p-5 sm:p-6 rounded-3xl border shadow-lg transition-all ${rc.card}`}
             >
-              {/* Status Header */}
               <div className="flex items-start space-x-3">
                 <div
                   className={`w-11 h-11 rounded-2xl flex items-center justify-center text-white flex-shrink-0 shadow-md ${rc.icon}`}
@@ -484,18 +809,14 @@ export default function QrCheckInTab() {
                   >
                     {rc.label}
                   </span>
-                  <h3
-                    className={`text-sm font-bold mt-1 leading-snug ${rc.title}`}
-                  >
+                  <h3 className={`text-sm font-bold mt-1 leading-snug ${rc.title}`}>
                     {lastResult.message}
                   </h3>
                 </div>
               </div>
 
-              {/* Candidate Info */}
               {lastResult.candidate && (
                 <div className="mt-4 pt-4 border-t border-gray-200/80 space-y-2 text-xs">
-                  {/* Name */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <User className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
@@ -506,7 +827,6 @@ export default function QrCheckInTab() {
                     </span>
                   </div>
 
-                  {/* Sector */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <Building className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
@@ -517,7 +837,6 @@ export default function QrCheckInTab() {
                     </span>
                   </div>
 
-                  {/* Role — shown only if present */}
                   {lastResult.candidate.role && (
                     <div className="flex justify-between items-center py-1">
                       <span className="text-gray-500 flex items-center shrink-0 mr-2">
@@ -530,7 +849,6 @@ export default function QrCheckInTab() {
                     </div>
                   )}
 
-                  {/* Ticket ID */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <Ticket className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
@@ -541,7 +859,6 @@ export default function QrCheckInTab() {
                     </span>
                   </div>
 
-                  {/* Phone */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <Phone className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
@@ -552,7 +869,6 @@ export default function QrCheckInTab() {
                     </span>
                   </div>
 
-                  {/* Verified At */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <Clock className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
@@ -574,7 +890,6 @@ export default function QrCheckInTab() {
             </div>
           )}
 
-          {/* Recent Scans Mini History */}
           {scanHistory.length > 0 && (
             <div className="bg-white p-4 rounded-3xl border border-gray-200 shadow-sm">
               <div className="flex items-center space-x-1.5 text-xs font-bold text-gray-700 mb-3">
