@@ -59,7 +59,7 @@ export default function PinModal({ onAuthenticated }) {
 
         <h2 className="text-xl font-bold text-gray-900">Admin Authentication</h2>
         <p className="text-xs text-gray-500 mt-1 mb-5">
-          Enter your secure 4-digit PIN to access the SSF Puthur Sector Dashboard.
+          Enter your secure 4-digit PIN to access the SSF Omessery Division Dashboard.
         </p>
 
         {/* PIN Display Dots / Input */}

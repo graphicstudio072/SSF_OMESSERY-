@@ -94,8 +94,8 @@ export default function AdminDashboardPage() {
   const navItems = [
     {
       id: 'units',
-      label: '7 Units Management',
-      subtitle: 'Add, edit & remove sector units',
+      label: 'Sectors Management',
+      subtitle: 'Add, edit & remove division sectors',
       icon: Building2,
     },
     {
@@ -107,7 +107,7 @@ export default function AdminDashboardPage() {
     {
       id: 'reports',
       label: 'Attendance & WhatsApp Report',
-      subtitle: 'Unit turnout & WhatsApp share',
+      subtitle: 'Sector turnout & WhatsApp share',
       icon: BarChart3,
     },
     {
@@ -181,7 +181,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide truncate">
-                  {settings.sectorName || 'SSF PUTHUR SECTOR'}
+                  {settings.sectorName || 'SSF OMESSERY DIVISION'}
                 </p>
                 <p className="text-[10px] text-emerald-200 uppercase tracking-widest font-semibold">
                   Admin Navigation
@@ -248,7 +248,7 @@ export default function AdminDashboardPage() {
 
           {/* Drawer Footer */}
           <div className="px-5 py-3 border-t border-gray-100 text-[10px] text-gray-400 text-center">
-            SSF Puthur Sector • Admin Portal
+            SSF Omessery Division • Admin Portal
           </div>
         </aside>
       </div>

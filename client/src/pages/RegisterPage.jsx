@@ -112,7 +112,7 @@ export default function RegisterPage() {
     }
 
     if (!formData.unit) {
-      setFormError('Please select your unit');
+      setFormError('Please select your SECTOR');
       return;
     }
 
@@ -186,14 +186,14 @@ export default function RegisterPage() {
           <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
             <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-100/80 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-semibold mb-4 shadow-sm">
               <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-              <span>{settings.sectorName || 'SSF PUTHUR SECTOR'}</span>
+              <span>{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
             </div>
 
             <h1
               style={{ color: settings.headingColor || '#111827' }}
               className="text-2xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.1] px-1"
             >
-              {settings.eventName || 'SSF PUTHUR SECTOR SAHITYOTSAV & MEET 2026'}
+              {settings.eventName || 'SSF OMESSERY DIVISION SAHITYOTSAV & MEET 2026'}
             </h1>
 
             <p className="mt-3 text-sm sm:text-lg text-emerald-800 font-medium italic px-2">
@@ -256,7 +256,7 @@ export default function RegisterPage() {
                 </div>
                 <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-emerald-900/80 font-semibold">
                   <span className="uppercase tracking-wider">Official Event Poster</span>
-                  <span className="text-emerald-700">{settings.sectorName || 'SSF PUTHUR SECTOR'}</span>
+                  <span className="text-emerald-700">{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
                 </div>
               </div>
             </div>
@@ -341,10 +341,10 @@ export default function RegisterPage() {
                   </span>
                 </div>
 
-                {/* Unit Dropdown */}
+                {/* Sector Dropdown */}
                 <div>
                   <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                    Unit <span className="text-red-500">*</span>
+                    SECTOR <span className="text-red-500">*</span>
                   </label>
                   <div className="relative">
                     <Building className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -357,7 +357,7 @@ export default function RegisterPage() {
                       className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all appearance-none cursor-pointer"
                     >
                       <option value="">
-                        {loadingUnits ? 'Loading units...' : '— Select Your Unit —'}
+                        {loadingUnits ? 'Loading sectors...' : '— Select Your SECTOR —'}
                       </option>
                       {units.map((u) => (
                         <option key={u._id} value={u.name}>

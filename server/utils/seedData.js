@@ -17,9 +17,9 @@ const seedDatabase = async () => {
     // 1. Seed 7 Units if none exist
     const unitCount = await Unit.countDocuments();
     if (unitCount === 0) {
-      console.log('🌱 Seeding initial 7 Units for SSF Puthur Sector...');
+      console.log('🌱 Seeding initial 7 Sectors for SSF Omessery Division...');
       await Unit.insertMany(DEFAULT_UNITS);
-      console.log('✅ 7 Sector Units seeded successfully.');
+      console.log('✅ 7 Division Sectors seeded successfully.');
     }
 
     // 2. Seed Default Settings if none exist
@@ -27,13 +27,13 @@ const seedDatabase = async () => {
     if (settingCount === 0) {
       console.log('🌱 Seeding default event & branding settings...');
       const defaultSetting = new Setting({
-        eventName: 'SSF PUTHUR SECTOR SAHITYOTSAV & REPRESENTATIVE MEET 2026',
-        eventSubtitle: 'Sunni Students Federation • Puthur Sector Council',
+        eventName: 'SSF OMESSERY DIVISION SAHITYOTSAV & REPRESENTATIVE MEET 2026',
+        eventSubtitle: 'Sunni Students Federation • Omessery Division Council',
         eventTheme: 'Moral Revolution for Social Reformation',
         eventDate: 'Sunday, 15 December 2026',
         eventTime: '09:00 AM - 05:00 PM',
-        venue: 'Town Hall, Puthur, Dakshina Kannada',
-        sectorName: 'SSF PUTHUR SECTOR',
+        venue: 'Omessery, Kozhikode',
+        sectorName: 'SSF OMESSERY DIVISION',
         theme: 'white-green',
         adminPin: process.env.ADMIN_PIN || '7860',
         contactPhone: '+91 97400 00000',

@@ -15,7 +15,7 @@ export default function Footer() {
             <div className="flex items-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
               <span className="font-bold text-gray-900 text-sm tracking-wide">
-                {settings.sectorName || 'SSF PUTHUR SECTOR'}
+                {settings.sectorName || 'SSF OMESSERY DIVISION'}
               </span>
             </div>
             <p className="mt-1 text-gray-500">
@@ -51,7 +51,7 @@ export default function Footer() {
               <span>Official Event Registration Portal</span>
               <ShieldCheck className="w-3.5 h-3.5 ml-1 text-emerald-600 inline" />
             </p>
-            <p className="mt-0.5">© {currentYear} SSF Puthur Sector. All rights reserved.</p>
+            <p className="mt-0.5">© {currentYear} SSF Omessery Division. All rights reserved.</p>
           </div>
         </div>
       </div>

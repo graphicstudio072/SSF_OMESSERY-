@@ -14,6 +14,8 @@ import {
   Loader2,
   Briefcase,
   History,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 
 // ─── Mobile-safe Web Audio API helpers ───────────────────────────────────────
@@ -107,6 +109,94 @@ const playBeep = (type = 'success') => {
   }
 };
 
+// ─── Male Voice Announcement (Web Speech API) ───────────────────────────────
+const MALE_VOICE_KEYWORDS = [
+  'male',
+  'daniel',
+  'rishi',
+  'alex',
+  'david',
+  'mark',
+  'george',
+  'ravi',
+  'prabhat',
+  'james',
+  'thomas',
+  'arthur',
+  'guy',
+  'ryan',
+  'liam',
+  'madhur',
+];
+
+const selectMaleVoice = (voices, isMalayalam) => {
+  if (!voices || voices.length === 0) return { voice: null, matchedMale: false };
+
+  if (isMalayalam) {
+    const mlMale = voices.find(
+      (v) =>
+        v.lang.toLowerCase().startsWith('ml') &&
+        MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
+    );
+    if (mlMale) return { voice: mlMale, matchedMale: true };
+
+    const mlAny = voices.find((v) => v.lang.toLowerCase().startsWith('ml'));
+    if (mlAny) return { voice: mlAny, matchedMale: false };
+  }
+
+  const enMale = voices.find(
+    (v) =>
+      v.lang.toLowerCase().startsWith('en') &&
+      MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
+  );
+  if (enMale) return { voice: enMale, matchedMale: true };
+
+  const anyMale = voices.find((v) =>
+    MALE_VOICE_KEYWORDS.some((kw) => v.name.toLowerCase().includes(kw))
+  );
+  if (anyMale) return { voice: anyMale, matchedMale: true };
+
+  const enFallback = voices.find((v) => v.lang.toLowerCase().startsWith('en'));
+  return { voice: enFallback || voices[0], matchedMale: false };
+};
+
+const speakAnnouncement = (name, sector) => {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+
+    // Cancel any ongoing speech to prevent overlap
+    synth.cancel();
+
+    const cleanName = String(name || '').trim();
+    const cleanSector = String(sector || '').trim();
+    if (!cleanName) return;
+
+    const text = cleanSector ? `${cleanName} from ${cleanSector}` : cleanName;
+    const hasMalayalam = /[\u0D00-\u0D7F]/.test(text);
+
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = synth.getVoices ? synth.getVoices() : [];
+    const { voice, matchedMale } = selectMaleVoice(voices, hasMalayalam);
+
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang || (hasMalayalam ? 'ml-IN' : 'en-IN');
+    } else {
+      utterance.lang = hasMalayalam ? 'ml-IN' : 'en-IN';
+    }
+
+    // Use a natural male pitch (lower slightly if falling back to a neutral/female voice)
+    utterance.pitch = matchedMale ? 0.92 : 0.78;
+    utterance.rate = 0.96;
+    utterance.volume = 1;
+
+    synth.speak(utterance);
+  } catch (e) {
+    // safe fallback if speechSynthesis fails on unsupported device
+  }
+};
+
 // ─── Component ────────────────────────────────────────────────────────────────
 export default function QrCheckInTab() {
   const [ticketInput, setTicketInput] = useState('');
@@ -114,8 +204,29 @@ export default function QrCheckInTab() {
   const [lastResult, setLastResult] = useState(null);
   const [scannerActive, setScannerActive] = useState(false);
   const [scanHistory, setScanHistory] = useState([]);
+  const [voiceMuted, setVoiceMuted] = useState(false);
   const scannerRef = useRef(null);
   const scanLockRef = useRef(false); // debounce rapid duplicate scans
+  const voiceMutedRef = useRef(false);
+
+  useEffect(() => {
+    voiceMutedRef.current = voiceMuted;
+    if (voiceMuted && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }, [voiceMuted]);
+
+  // Preload speechSynthesis voices (Chrome/Android loads voices asynchronously)
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.getVoices();
+    }
+    return () => {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
 
   // Initialize camera scanner
   useEffect(() => {
@@ -179,6 +290,9 @@ export default function QrCheckInTab() {
           });
         } else if (res.success && res.candidate) {
           playBeep('success');
+          if (!voiceMutedRef.current) {
+            speakAnnouncement(res.candidate.name, res.candidate.unit);
+          }
           setLastResult({
             type: 'success',
             message: res.message,
@@ -252,21 +366,37 @@ export default function QrCheckInTab() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            unlockAudio(); // unlock AudioContext on the user gesture
-            setScannerActive((prev) => !prev);
-          }}
-          className={`inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all touch-manipulation ${
-            scannerActive
-              ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
-              : 'bg-emerald-800 text-white hover:bg-emerald-900'
-          }`}
-        >
-          <Camera className="w-4 h-4" />
-          <span>{scannerActive ? 'Turn Off Camera' : 'Start Camera Scanner'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setVoiceMuted((prev) => !prev)}
+            className={`inline-flex items-center space-x-1.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold border transition-all touch-manipulation ${
+              voiceMuted
+                ? 'bg-gray-100 text-gray-600 border-gray-200 hover:bg-gray-200'
+                : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+            }`}
+            title={voiceMuted ? 'Unmute voice announcement' : 'Mute voice announcement'}
+          >
+            {voiceMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            <span>{voiceMuted ? 'Voice Muted' : 'Voice On'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              unlockAudio(); // unlock AudioContext on the user gesture
+              setScannerActive((prev) => !prev);
+            }}
+            className={`inline-flex items-center space-x-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-sm transition-all touch-manipulation ${
+              scannerActive
+                ? 'bg-red-50 text-red-700 border border-red-200 hover:bg-red-100'
+                : 'bg-emerald-800 text-white hover:bg-emerald-900'
+            }`}
+          >
+            <Camera className="w-4 h-4" />
+            <span>{scannerActive ? 'Turn Off Camera' : 'Start Camera Scanner'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Main Grid */}
@@ -376,11 +506,11 @@ export default function QrCheckInTab() {
                     </span>
                   </div>
 
-                  {/* Unit */}
+                  {/* Sector */}
                   <div className="flex justify-between items-center py-1">
                     <span className="text-gray-500 flex items-center shrink-0 mr-2">
                       <Building className="w-3.5 h-3.5 mr-1.5 text-gray-400" />
-                      Unit:
+                      SECTOR:
                     </span>
                     <span className="font-semibold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 text-right">
                       {lastResult.candidate.unit}

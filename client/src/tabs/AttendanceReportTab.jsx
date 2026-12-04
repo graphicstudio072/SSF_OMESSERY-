@@ -49,8 +49,8 @@ export default function AttendanceReportTab() {
       timeStyle: 'short',
     });
 
-    let text = `*SSF PUTHUR SECTOR - UNIT ATTENDANCE REPORT*\n`;
-    text += `📌 *Unit:* ${unit.unitName}\n`;
+    let text = `*SSF OMESSERY DIVISION - SECTOR ATTENDANCE REPORT*\n`;
+    text += `📌 *SECTOR:* ${unit.unitName}\n`;
     text += `👥 *Attended / Total:* ${unit.attendedCount} / ${unit.total} (${unit.percentage}%)\n`;
     text += `🕒 *Generated:* ${now}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
@@ -67,7 +67,7 @@ export default function AttendanceReportTab() {
         text += `${idx + 1}. ${c.name} (${c.ticketId})${timeStr ? ` - ${timeStr}` : ''}\n`;
       });
     } else {
-      text += `_No attendees checked in yet from this unit._\n`;
+      text += `_No attendees checked in yet from this sector._\n`;
     }
 
     if (unit.absentees && unit.absentees.length > 0) {
@@ -77,11 +77,11 @@ export default function AttendanceReportTab() {
       });
     }
 
-    text += `\n_Generated via SSF Puthur Sector Portal_`;
+    text += `\n_Generated via SSF Omessery Division Portal_`;
     return text;
   };
 
-  // Format full sector report for WhatsApp or Clipboard
+  // Format full division report for WhatsApp or Clipboard
   const generateFullSectorReportText = () => {
     if (!stats) return '';
     const now = new Date().toLocaleString('en-IN', {
@@ -89,13 +89,13 @@ export default function AttendanceReportTab() {
       timeStyle: 'short',
     });
 
-    let text = `*SSF PUTHUR SECTOR - FULL ATTENDANCE REPORT*\n`;
-    text += `🌟 *Event:* ${settings.eventName || 'SSF PUTHUR SECTOR EVENT 2026'}\n`;
-    text += `📊 *Total Sector Attendance:* ${stats.totalAttended} / ${stats.totalRegistered} (${stats.overallPercentage}%)\n`;
+    let text = `*SSF OMESSERY DIVISION - FULL ATTENDANCE REPORT*\n`;
+    text += `🌟 *Event:* ${settings.eventName || 'SSF OMESSERY DIVISION EVENT 2026'}\n`;
+    text += `📊 *Total Division Attendance:* ${stats.totalAttended} / ${stats.totalRegistered} (${stats.overallPercentage}%)\n`;
     text += `🕒 *Report Time:* ${now}\n`;
     text += `━━━━━━━━━━━━━━━━━━━━━\n\n`;
 
-    text += `*UNIT-WISE SUMMARY BREAKDOWN:*\n`;
+    text += `*SECTOR-WISE SUMMARY BREAKDOWN:*\n`;
     if (stats.unitStats && stats.unitStats.length > 0) {
       stats.unitStats.forEach((u, i) => {
         text += `${i + 1}. *${u.unitName}*: ${u.attendedCount} / ${u.total} (${u.percentage}%)\n`;
@@ -105,7 +105,7 @@ export default function AttendanceReportTab() {
     text += `\n━━━━━━━━━━━━━━━━━━━━━\n`;
     text += `✅ *Total Attended:* ${stats.totalAttended}\n`;
     text += `⏳ *Total Pending:* ${stats.totalPending}\n`;
-    text += `\n_Generated via SSF Puthur Sector Official Portal_`;
+    text += `\n_Generated via SSF Omessery Division Official Portal_`;
     return text;
   };
 
@@ -154,10 +154,10 @@ export default function AttendanceReportTab() {
         <div>
           <h2 className="text-xl font-bold text-gray-900 flex items-center">
             <BarChart3 className="w-5 h-5 mr-2 text-emerald-700" />
-            Unit-Wise Attendance & WhatsApp Reports
+            Sector-Wise Attendance & WhatsApp Reports
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Real-time sector statistics with one-click WhatsApp broadcast sharing.
+            Real-time division statistics with one-click WhatsApp broadcast sharing.
           </p>
         </div>
 
@@ -186,7 +186,7 @@ export default function AttendanceReportTab() {
             <span className="text-2xl font-extrabold text-gray-900">
               {stats?.totalRegistered || 0}
             </span>
-            <span className="text-[11px] text-gray-500 block">Across all units</span>
+            <span className="text-[11px] text-gray-500 block">Across all sectors</span>
           </div>
         </div>
 
@@ -232,11 +232,11 @@ export default function AttendanceReportTab() {
       <div className="bg-gradient-to-r from-emerald-900 to-emerald-950 text-white p-6 rounded-3xl shadow-lg border border-emerald-800/40 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div>
           <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-400/20 text-emerald-200 uppercase tracking-widest mb-1">
-            Sector-Wide Report
+            Division-Wide Report
           </span>
-          <h3 className="text-lg font-bold text-white">Full Sector Attendance Report</h3>
+          <h3 className="text-lg font-bold text-white">Full Division Attendance Report</h3>
           <p className="text-xs text-emerald-200/80 mt-0.5">
-            Share the comprehensive 7-unit summary and turnout metrics directly to WhatsApp.
+            Share the comprehensive sector-wise summary and turnout metrics directly to WhatsApp.
           </p>
         </div>
 
@@ -268,21 +268,21 @@ export default function AttendanceReportTab() {
           <div>
             <h3 className="text-sm font-bold text-gray-900 flex items-center">
               <Building className="w-4 h-4 mr-1.5 text-emerald-700" />
-              Unit-Specific Attendance & WhatsApp Share
+              Sector-Specific Attendance & WhatsApp Share
             </h3>
             <p className="text-xs text-gray-500">
-              Select an individual unit to view its attendees and broadcast only that unit's report.
+              Select an individual sector to view its attendees and broadcast only that sector's report.
             </p>
           </div>
 
-          {/* Unit Dropdown Selector */}
+          {/* Sector Dropdown Selector */}
           <div className="w-full sm:w-64">
             <select
               value={selectedUnit}
               onChange={(e) => setSelectedUnit(e.target.value)}
               className="w-full px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl font-semibold text-gray-800 focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
             >
-              <option value="all">-- Select a Unit to Share --</option>
+              <option value="all">-- Select a SECTOR to Share --</option>
               {stats?.unitStats?.map((u) => (
                 <option key={u.unitId} value={u.unitName}>
                   {u.unitName} ({u.attendedCount}/{u.total} - {u.percentage}%)
@@ -298,10 +298,10 @@ export default function AttendanceReportTab() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-emerald-200/60">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-                  Selected Unit
+                  Selected SECTOR
                 </span>
                 <h4 className="text-base font-extrabold text-gray-900">
-                  {selectedUnitData.unitName} Unit
+                  {selectedUnitData.unitName} Sector
                 </h4>
                 <div className="flex items-center space-x-3 text-xs text-gray-600 mt-1">
                   <span>
@@ -321,7 +321,7 @@ export default function AttendanceReportTab() {
                   className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-semibold shadow-sm transition-all active:scale-95"
                 >
                   <Share2 className="w-3.5 h-3.5" />
-                  <span>Share Unit to WhatsApp</span>
+                  <span>Share Sector to WhatsApp</span>
                 </button>
 
                 <button
@@ -373,16 +373,16 @@ export default function AttendanceReportTab() {
           </div>
         ) : (
           <p className="text-xs text-gray-400 italic">
-            Select a unit from the dropdown above to view attendees and share that unit's customized report.
+            Select a sector from the dropdown above to view attendees and share that sector's customized report.
           </p>
         )}
       </div>
 
-      {/* All Units Breakdown Table */}
+      {/* All Sectors Breakdown Table */}
       <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
         <div className="p-4 bg-gray-50 border-b border-gray-200 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-gray-700">
-            Sector 7-Units Breakdown
+            Division Sectors Breakdown
           </h3>
           <span className="text-[11px] text-gray-500">Live Attendance Percentages</span>
         </div>
@@ -391,7 +391,7 @@ export default function AttendanceReportTab() {
           <table className="w-full text-left text-xs text-gray-600">
             <thead className="bg-gray-50/50 text-gray-700 uppercase font-bold text-[10px] tracking-wider border-b border-gray-200">
               <tr>
-                <th className="py-3 px-4">Unit Name</th>
+                <th className="py-3 px-4">SECTOR</th>
                 <th className="py-3 px-4">Registered</th>
                 <th className="py-3 px-4">Attended</th>
                 <th className="py-3 px-4">Pending</th>

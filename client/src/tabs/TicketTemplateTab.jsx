@@ -38,7 +38,7 @@ const SAMPLE_DATA = {
 const FIELD_META = [
   { key: 'name', label: 'Name', icon: User },
   { key: 'ticketId', label: 'Ticket Number', icon: Hash },
-  { key: 'unit', label: 'Unit', icon: Building2 },
+  { key: 'unit', label: 'SECTOR', icon: Building2 },
   { key: 'qr', label: 'QR Code', icon: QrCode },
 ];
 
@@ -213,7 +213,7 @@ export default function TicketTemplateTab() {
             Ticket Template Settings
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Upload a custom ticket background and position ONLY Name, Ticket Number, Unit, and QR Code.
+            Upload a custom ticket background and position ONLY Name, Ticket Number, SECTOR, and QR Code.
           </p>
         </div>
 
@@ -291,7 +291,7 @@ export default function TicketTemplateTab() {
           <div className="max-w-md mx-auto">
             <h3 className="text-base font-bold text-gray-900">No Custom Ticket Template Uploaded</h3>
             <p className="text-xs text-gray-500 mt-1">
-              Upload your designed ticket background image (PNG, JPG, or WebP, max 5MB). Once uploaded, you can drag and style the Name, Ticket Number, Unit, and QR Code directly on top of it.
+              Upload your designed ticket background image (PNG, JPG, or WebP, max 5MB). Once uploaded, you can drag and style the Name, Ticket Number, SECTOR, and QR Code directly on top of it.
             </p>
           </div>
           <button

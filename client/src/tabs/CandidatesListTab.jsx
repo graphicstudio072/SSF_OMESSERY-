@@ -168,7 +168,7 @@ export default function CandidatesListTab() {
 
   const handleExportCSV = () => {
     if (candidates.length === 0) return;
-    const headers = ['Name', 'Mobile', 'Unit', 'Role', 'Ticket ID', 'Attended', 'Check-In Time', 'Registered At'];
+    const headers = ['Name', 'Mobile', 'SECTOR', 'Role', 'Ticket ID', 'Attended', 'Check-In Time', 'Registered At'];
     const rows = candidates.map((c) => [
       `"${c.name}"`,
       `"${c.phone}"`,
@@ -184,7 +184,7 @@ export default function CandidatesListTab() {
       [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
     const link = document.createElement('a');
     link.setAttribute('href', encodeURI(csvContent));
-    link.setAttribute('download', `SSF-PUTHUR-CANDIDATES-${Date.now()}.csv`);
+    link.setAttribute('download', `SSF-OMESSERY-CANDIDATES-${Date.now()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -282,7 +282,7 @@ export default function CandidatesListTab() {
                   <tr>
                     <th className="py-3 px-4">Delegate Name</th>
                     <th className="py-3 px-4">Mobile</th>
-                    <th className="py-3 px-4">Unit</th>
+                    <th className="py-3 px-4">SECTOR</th>
                     <th className="py-3 px-4">Role</th>
                     <th className="py-3 px-4">Ticket ID</th>
                     <th className="py-3 px-4">Status</th>

@@ -37,9 +37,9 @@ export default function TicketModal({ candidate, isOpen, onClose, isNewRegistrat
   };
 
   const handleShareWhatsApp = () => {
-    const message = `🎉 *SSF PUTHUR SECTOR - EVENT ENTRY TICKET*\n\n` +
+    const message = `🎉 *SSF OMESSERY DIVISION - EVENT ENTRY TICKET*\n\n` +
       `👤 *Candidate:* ${candidate.name}\n` +
-      `📌 *Unit:* ${candidate.unit}\n` +
+      `📌 *SECTOR:* ${candidate.unit}\n` +
       `🎫 *Ticket ID:* ${candidate.ticketId}\n` +
       `📱 *Mobile:* ${candidate.phone}\n\n` +
       `Please present this ticket at the registration counter for entry.`;

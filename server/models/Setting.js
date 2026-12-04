@@ -4,12 +4,12 @@ const settingSchema = new mongoose.Schema(
   {
     eventName: {
       type: String,
-      default: 'SSF PUTHUR SECTOR SAHITYOTSAV & REPRESENTATIVE MEET 2026',
+      default: 'SSF OMESSERY DIVISION SAHITYOTSAV & REPRESENTATIVE MEET 2026',
       trim: true,
     },
     eventSubtitle: {
       type: String,
-      default: 'Sunni Students Federation - Puthur Sector',
+      default: 'Sunni Students Federation - Omessery Division',
       trim: true,
     },
     eventTheme: {
@@ -29,12 +29,12 @@ const settingSchema = new mongoose.Schema(
     },
     venue: {
       type: String,
-      default: 'Town Hall, Puthur, Dakshina Kannada',
+      default: 'Omessery, Kozhikode',
       trim: true,
     },
     sectorName: {
       type: String,
-      default: 'SSF PUTHUR SECTOR',
+      default: 'SSF OMESSERY DIVISION',
       trim: true,
     },
     logoUrl: {

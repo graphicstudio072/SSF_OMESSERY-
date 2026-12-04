@@ -4,13 +4,13 @@ import { apiGetSettings, resolveImageUrl } from '../utils/api';
 const SettingsContext = createContext(null);
 
 export const defaultSettings = {
-  eventName: 'SSF PUTHUR SECTOR SAHITYOTSAV & REPRESENTATIVE MEET 2026',
-  eventSubtitle: 'Sunni Students Federation • Puthur Sector Council',
+  eventName: 'SSF OMESSERY DIVISION SAHITYOTSAV & REPRESENTATIVE MEET 2026',
+  eventSubtitle: 'Sunni Students Federation • Omessery Division Council',
   eventTheme: 'Moral Revolution for Social Reformation',
   eventDate: 'Sunday, 15 December 2026',
   eventTime: '09:00 AM - 05:00 PM',
-  venue: 'Town Hall, Puthur, Dakshina Kannada',
-  sectorName: 'SSF PUTHUR SECTOR',
+  venue: 'Omessery, Kozhikode',
+  sectorName: 'SSF OMESSERY DIVISION',
   logoUrl: '',
   posterUrl: '',
   theme: 'white-green',

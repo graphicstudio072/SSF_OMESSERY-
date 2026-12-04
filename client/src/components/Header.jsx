@@ -73,7 +73,7 @@ export default function Header({
                     SSF
                   </span>
                   <span className="text-[7px] text-emerald-100 tracking-wider font-semibold uppercase mt-0.5">
-                    Puthur
+                    Omessery
                   </span>
                 </div>
               )}
@@ -82,7 +82,7 @@ export default function Header({
             <div className="min-w-0 flex-1">
               <div className="flex items-center space-x-2 min-w-0">
                 <h1 className="text-sm sm:text-lg font-bold text-gray-900 leading-tight truncate">
-                  {settings.sectorName || 'SSF PUTHUR SECTOR'}
+                  {settings.sectorName || 'SSF OMESSERY DIVISION'}
                 </h1>
                 {isAdmin && (
                   <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 flex-shrink-0">
@@ -178,7 +178,7 @@ export default function Header({
               </span>
               <span className="inline-flex items-center text-gray-600 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-200">
                 <MapPin className="w-3.5 h-3.5 mr-1 text-gray-400" />
-                {settings.venue ? settings.venue.split(',')[0] : 'Puthur'}
+                {settings.venue ? settings.venue.split(',')[0] : 'Omessery'}
               </span>
             </div>
           )}

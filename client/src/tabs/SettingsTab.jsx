@@ -412,9 +412,9 @@ export default function SettingsTab() {
         </h3>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-          {/* Sector Name */}
+          {/* Division Name */}
           <div>
-            <label className="block font-semibold text-gray-700 mb-1">Sector Name</label>
+            <label className="block font-semibold text-gray-700 mb-1">Division / Organization Name</label>
             <input
               type="text"
               name="sectorName"

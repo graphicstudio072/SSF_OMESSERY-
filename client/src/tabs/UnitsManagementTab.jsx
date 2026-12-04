@@ -148,15 +148,15 @@ export default function UnitsManagementTab() {
         <div>
           <h2 className="text-xl font-bold text-gray-900 flex items-center">
             <Building2 className="w-5 h-5 mr-2 text-emerald-700" />
-            7 Units Management
+            Sectors Management
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Manage the sector's official units. Changes reflect instantly on the public registration dropdown.
+            Manage the division's official sectors. Changes reflect instantly on the public registration dropdown.
           </p>
         </div>
         <div className="inline-flex items-center px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-semibold border border-emerald-200">
           <Layers className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-          <span>Total Units: {units.length}</span>
+          <span>Total Sectors: {units.length}</span>
         </div>
       </div>
 
@@ -174,36 +174,36 @@ export default function UnitsManagementTab() {
         </div>
       )}
 
-      {/* Add New Unit Form */}
+      {/* Add New Sector Form */}
       <div className="bg-emerald-50/40 p-5 rounded-2xl border border-emerald-100">
         <h3 className="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-3 flex items-center">
           <Plus className="w-4 h-4 mr-1 text-emerald-700" />
-          Add New Sector Unit
+          Add New Division Sector
         </h3>
         <form onSubmit={handleAddUnit} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
           <div className="sm:col-span-6">
             <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-              Unit Name <span className="text-red-500">*</span>
+              SECTOR Name <span className="text-red-500">*</span>
             </label>
             <input
               type="text"
               required
               value={newUnitName}
               onChange={(e) => setNewUnitName(e.target.value)}
-              placeholder="e.g. Kombam"
+              placeholder="e.g. Omessery"
               className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
             />
           </div>
 
           <div className="sm:col-span-3">
             <label className="block text-[11px] font-semibold text-gray-700 mb-1">
-              Unit Code (Optional)
+              SECTOR Code (Optional)
             </label>
             <input
               type="text"
               value={newUnitCode}
               onChange={(e) => setNewUnitCode(e.target.value)}
-              placeholder="e.g. PT-03"
+              placeholder="e.g. OM-01"
               className="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-xl focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
             />
           </div>
@@ -215,7 +215,7 @@ export default function UnitsManagementTab() {
               className="w-full py-2 px-4 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-all flex items-center justify-center space-x-1 disabled:opacity-50"
             >
               {isAdding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-              <span>Add Unit</span>
+              <span>Add Sector</span>
             </button>
           </div>
         </form>
@@ -335,7 +335,7 @@ export default function UnitsManagementTab() {
                 <thead className="bg-gray-50 text-gray-700 uppercase font-bold text-[10px] tracking-wider border-b border-gray-200">
                   <tr>
                     <th className="py-3 px-4">#</th>
-                    <th className="py-3 px-4">Unit Name</th>
+                    <th className="py-3 px-4">SECTOR Name</th>
                     <th className="py-3 px-4">Code</th>
                     <th className="py-3 px-4">Created Date</th>
                     <th className="py-3 px-4 text-right">Actions</th>

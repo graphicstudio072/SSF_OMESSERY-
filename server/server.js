@@ -47,7 +47,7 @@ app.get('/api/health', (req, res) => {
   const states = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
   res.status(200).json({
     status: 'OK',
-    server: 'SSF PUTHUR SECTOR Backend API',
+    server: 'SSF OMESSERY DIVISION Backend API',
     database: {
       state: states[readyState] || 'unknown',
       inMemoryFallback: connectDB.isInMemory ? connectDB.isInMemory() : false,

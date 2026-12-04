@@ -81,7 +81,7 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
             </div>
             <div>
               <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                Unit
+                SECTOR
               </span>
               <p className="text-sm font-semibold text-gray-700">{candidate.unit}</p>
             </div>
