@@ -1,5 +1,9 @@
+const mongoose = require('mongoose');
 const Candidate = require('../models/Candidate');
 const Unit = require('../models/Unit');
+const Event = require('../models/Event');
+const FormConfig = require('../models/FormConfig');
+const { ensureDefaultForm } = require('./formController');
 
 const ROLES = [
   'President',
@@ -14,10 +18,10 @@ const ROLES = [
   'Secretariat Member',
 ];
 
-// Generate unique ticket ID format: SSF-PUT-XXXXXX
+// Generate unique ticket ID format: SSF-OMY-XXXXXX
 const generateTicketId = () => {
   const randomDigits = Math.floor(100000 + Math.random() * 900000);
-  return `SSF-PUT-${randomDigits}`;
+  return `SSF-OMY-${randomDigits}`;
 };
 
 // Extract clean ticket ID from raw scan input (JSON, URL, or plain ID)
@@ -41,8 +45,8 @@ const extractTicketId = (raw) => {
     if (match && match[1]) return match[1].toUpperCase();
   }
 
-  // Regex pattern for SSF-PUT-XXXXXX
-  const patternMatch = trimmed.match(/SSF-PUT-[A-Z0-9]+/i);
+  // Regex pattern for SSF-OMY-XXXXXX (also supports legacy SSF-PUT-XXXXXX)
+  const patternMatch = trimmed.match(/SSF-(?:OMY|PUT)-[A-Z0-9]+/i);
   if (patternMatch) return patternMatch[0].toUpperCase();
 
   return trimmed.toUpperCase();
@@ -53,51 +57,141 @@ exports.getRoles = (req, res) => {
   return res.status(200).json({ success: true, roles: ROLES });
 };
 
-// Register a candidate (Public route)
+// Register a candidate (Public route - supports dynamic FormConfig & Event linkage)
 exports.registerCandidate = async (req, res) => {
   try {
-    const { name, phone, unit, role } = req.body;
+    const { name, phone, unit, role, eventSlug, eventId, customFields = {} } = req.body;
 
-    if (!name || !name.trim()) {
-      return res.status(400).json({ success: false, message: 'Candidate full name is required' });
+    // 1. Resolve optional Event
+    let event = null;
+    if (eventId || eventSlug) {
+      const evQuery =
+        eventId && mongoose.Types.ObjectId.isValid(eventId)
+          ? { _id: eventId }
+          : { slug: String(eventSlug).trim().toLowerCase() };
+
+      event = await Event.findOne(evQuery);
+      if (!event) {
+        return res.status(404).json({
+          success: false,
+          message: 'Event not found. Please check your registration link.',
+        });
+      }
+      if (!event.active) {
+        return res.status(403).json({
+          success: false,
+          message: 'Registration for this event is currently closed.',
+        });
+      }
     }
 
-    if (!phone || !phone.trim()) {
-      return res.status(400).json({ success: false, message: 'Mobile number is required' });
+    // 2. Resolve FormConfig (Event-specific or default active form)
+    let formConfig = null;
+    if (event && event.formId) {
+      formConfig = await FormConfig.findById(event.formId);
+    }
+    if (!formConfig) {
+      formConfig = await ensureDefaultForm();
     }
 
-    const cleanedPhone = phone.replace(/\D/g, '');
-    if (cleanedPhone.length < 10) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please enter a valid 10-digit mobile number',
-      });
+    const fields = formConfig?.fields || [];
+    const fieldMap = new Map(fields.map((f) => [f.id, f]));
+
+    const nameField = fieldMap.get('name');
+    const phoneField = fieldMap.get('phone');
+    const unitField = fieldMap.get('unit');
+    const roleField = fieldMap.get('role');
+
+    // 3. Validate enabled & required system fields
+    if (!nameField || (nameField.enabled && nameField.required)) {
+      if (!name || !String(name).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `${nameField?.label || 'Full Name'} is required`,
+        });
+      }
     }
 
-    if (!unit || !unit.trim()) {
-      return res.status(400).json({ success: false, message: 'Please select your Unit' });
+    const cleanedPhone = phone ? String(phone).replace(/\D/g, '') : '';
+    if (phoneField && phoneField.enabled) {
+      if (phoneField.required && cleanedPhone.length < 10) {
+        return res.status(400).json({
+          success: false,
+          message: `Please enter a valid 10-digit ${phoneField.label || 'mobile number'}`,
+        });
+      }
+      if (cleanedPhone && cleanedPhone.length < 10) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid 10-digit mobile number',
+        });
+      }
     }
 
-    if (!role || !role.trim()) {
-      return res.status(400).json({ success: false, message: 'Please select your Role' });
+    if (unitField && unitField.enabled && unitField.required) {
+      if (!unit || !String(unit).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `Please select your ${unitField.label || 'SECTOR'}`,
+        });
+      }
     }
 
-    if (!ROLES.includes(role.trim())) {
-      return res.status(400).json({ success: false, message: 'Invalid role selected' });
+    if (roleField && roleField.enabled && roleField.required) {
+      if (!role || !String(role).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: `Please select your ${roleField.label || 'Role'}`,
+        });
+      }
     }
 
-    // Check if candidate with this mobile number already registered
-    const existing = await Candidate.findOne({ phone: cleanedPhone });
-    if (existing) {
-      return res.status(200).json({
-        success: true,
-        alreadyRegistered: true,
-        message: `Candidate already registered with mobile number ${cleanedPhone}. Here is your existing ticket.`,
-        candidate: existing,
-      });
+    // 4. Validate enabled & required custom fields
+    const sanitizedCustomFields = {};
+    for (const field of fields) {
+      if (!field.enabled || field.isSystem) continue;
+      const val = customFields ? customFields[field.id] : undefined;
+      const isEmpty =
+        val === undefined ||
+        val === null ||
+        (Array.isArray(val) ? val.length === 0 : String(val).trim() === '');
+
+      if (field.required && isEmpty) {
+        return res.status(400).json({
+          success: false,
+          message: `${field.label} is required`,
+        });
+      }
+
+      if (!isEmpty) {
+        if (field.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(val).trim())) {
+          return res.status(400).json({
+            success: false,
+            message: `Please enter a valid email for ${field.label}`,
+          });
+        }
+        sanitizedCustomFields[field.id] = Array.isArray(val) ? val : String(val).trim();
+      }
     }
 
-    // Generate unique ticket ID
+    // 5. Check duplicate registration by phone within the same event scope
+    if (cleanedPhone) {
+      const dupQuery = {
+        phone: cleanedPhone,
+        eventId: event ? event._id : null,
+      };
+      const existing = await Candidate.findOne(dupQuery);
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          alreadyRegistered: true,
+          message: `Candidate already registered with mobile number ${cleanedPhone}. Here is your existing ticket.`,
+          candidate: existing,
+        });
+      }
+    }
+
+    // 6. Generate unique ticket ID
     let ticketId = generateTicketId();
     let collision = await Candidate.findOne({ ticketId });
     while (collision) {
@@ -106,13 +200,17 @@ exports.registerCandidate = async (req, res) => {
     }
 
     const candidate = new Candidate({
-      name: name.trim(),
+      name: name ? String(name).trim() : 'Delegate',
       phone: cleanedPhone,
-      unit: unit.trim(),
-      role: role.trim(),
+      unit: unit ? String(unit).trim() : 'General',
+      role: role ? String(role).trim() : '',
       ticketId,
       attended: false,
       checkInTime: null,
+      eventId: event ? event._id : null,
+      eventTitle: event ? event.title : '',
+      eventSlug: event ? event.slug : '',
+      customFields: sanitizedCustomFields,
     });
 
     await candidate.save();
@@ -221,13 +319,18 @@ exports.checkInCandidate = async (req, res) => {
 // Get all candidates (Admin protected with search and filtering)
 exports.getAllCandidates = async (req, res) => {
   try {
-    const { unit, attended, search, role } = req.query;
+    const { unit, attended, search, role, eventId } = req.query;
     const filter = {};
 
     if (unit && unit !== 'all') filter.unit = unit;
     if (role && role !== 'all') filter.role = role;
     if (attended !== undefined && attended !== 'all') {
       filter.attended = attended === 'true';
+    }
+    if (eventId === 'default') {
+      filter.eventId = null;
+    } else if (eventId && eventId !== 'all' && mongoose.Types.ObjectId.isValid(eventId)) {
+      filter.eventId = eventId;
     }
 
     if (search && search.trim()) {

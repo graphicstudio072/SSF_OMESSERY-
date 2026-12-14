@@ -16,6 +16,8 @@ const authRoutes = require('./routes/authRoutes');
 const unitRoutes = require('./routes/unitRoutes');
 const candidateRoutes = require('./routes/candidateRoutes');
 const settingRoutes = require('./routes/settingRoutes');
+const formRoutes = require('./routes/formRoutes');
+const eventRoutes = require('./routes/eventRoutes');
 
 const app = express();
 
@@ -40,6 +42,8 @@ app.use('/api/auth', authRoutes);
 app.use('/api/units', unitRoutes);
 app.use('/api/candidates', candidateRoutes);
 app.use('/api/settings', settingRoutes);
+app.use('/api/forms', formRoutes);
+app.use('/api/events', eventRoutes);
 
 // Health check endpoint (includes DB status for troubleshooting)
 app.get('/api/health', (req, res) => {

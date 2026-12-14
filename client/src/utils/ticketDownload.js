@@ -1,6 +1,6 @@
 import { toPng } from 'html-to-image';
 
-export const downloadTicketAsPng = async (elementId, filename = 'SSF-PUTHUR-TICKET.png') => {
+export const downloadTicketAsPng = async (elementId, filename = 'SSF-OMY-TICKET.png') => {
   const node = document.getElementById(elementId);
   if (!node) {
     throw new Error(`Element #${elementId} not found`);

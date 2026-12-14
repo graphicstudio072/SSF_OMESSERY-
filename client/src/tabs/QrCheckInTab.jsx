@@ -354,7 +354,7 @@ export default function QrCheckInTab() {
       name: 'Mohammed Fayis',
       unit: 'Omessery',
       role: 'President',
-      ticketId: 'SSF-PUT-100201',
+      ticketId: 'SSF-OMY-100201',
     };
     const text = buildAnnouncementText(template, sampleCandidate, settings);
     speakText(text, { voiceURI, pitch, rate, voices });
@@ -760,7 +760,7 @@ export default function QrCheckInTab() {
                 type="text"
                 value={ticketInput}
                 onChange={(e) => setTicketInput(e.target.value)}
-                placeholder="Enter Ticket ID (e.g. SSF-PUT-100201)"
+                placeholder="Enter Ticket ID (e.g. SSF-OMY-100201)"
                 className="w-full px-4 py-3 bg-gray-50 border border-gray-300 rounded-2xl text-sm font-mono uppercase tracking-wider focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none"
               />
 

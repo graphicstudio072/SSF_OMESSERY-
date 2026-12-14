@@ -8,6 +8,8 @@ import AttendanceReportTab from '../tabs/AttendanceReportTab';
 import CandidatesListTab from '../tabs/CandidatesListTab';
 import SettingsTab from '../tabs/SettingsTab';
 import TicketTemplateTab from '../tabs/TicketTemplateTab';
+import FormBuilderTab from '../tabs/FormBuilderTab';
+import EventsTab from '../tabs/EventsTab';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiVerifySession,
@@ -21,6 +23,8 @@ import {
   Users,
   Sliders,
   LayoutTemplate,
+  ClipboardList,
+  CalendarPlus,
   Check,
   X,
   ChevronRight,
@@ -121,6 +125,18 @@ export default function AdminDashboardPage() {
       label: 'Logo, Theme & Posters',
       subtitle: 'Branding, event details & PIN',
       icon: Sliders,
+    },
+    {
+      id: 'events',
+      label: 'Events & Links',
+      subtitle: 'Create events & shareable links',
+      icon: CalendarPlus,
+    },
+    {
+      id: 'form-builder',
+      label: 'Form Builder',
+      subtitle: 'Customize registration fields',
+      icon: ClipboardList,
     },
     {
       id: 'ticket-template',
@@ -269,6 +285,8 @@ export default function AdminDashboardPage() {
           {activeTab === 'reports' && <AttendanceReportTab />}
           {activeTab === 'candidates' && <CandidatesListTab />}
           {activeTab === 'settings' && <SettingsTab />}
+          {activeTab === 'events' && <EventsTab />}
+          {activeTab === 'form-builder' && <FormBuilderTab />}
           {activeTab === 'ticket-template' && <TicketTemplateTab />}
         </div>
       </main>

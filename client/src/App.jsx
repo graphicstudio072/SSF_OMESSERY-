@@ -9,8 +9,10 @@ function App() {
     <SettingsProvider>
       <Router>
         <Routes>
-          {/* Public Candidate Registration Route - No admin links */}
+          {/* Public Candidate Registration Routes - No admin links */}
           <Route path="/" element={<RegisterPage />} />
+          <Route path="/register" element={<RegisterPage />} />
+          <Route path="/events/:slug/register" element={<RegisterPage />} />
 
           {/* Dedicated Protected Admin Route */}
           <Route path="/admin" element={<AdminDashboardPage />} />

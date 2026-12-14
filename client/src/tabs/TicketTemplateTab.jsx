@@ -31,7 +31,7 @@ const DEFAULT_CONFIG = {
 
 const SAMPLE_DATA = {
   name: 'Mohammed Fayis',
-  ticketId: 'SSF-PUT-100201',
+  ticketId: 'SSF-OMY-100201',
   unit: 'Puthur',
 };
 

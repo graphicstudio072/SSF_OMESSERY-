@@ -3,6 +3,7 @@ import {
   apiGetAllCandidates,
   apiToggleCandidateAttendance,
   apiDeleteCandidate,
+  apiGetAllEvents,
 } from '../utils/api';
 import TicketModal from '../components/TicketModal';
 import {
@@ -96,9 +97,11 @@ function DeleteConfirmModal({ candidate, onConfirm, onCancel, loading }) {
 
 export default function CandidatesListTab() {
   const [candidates, setCandidates] = useState([]);
+  const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [eventFilter, setEventFilter] = useState('all');
   const [activeTicket, setActiveTicket] = useState(null);
 
   // Delete state
@@ -115,6 +118,7 @@ export default function CandidatesListTab() {
       const params = {};
       if (search.trim()) params.search = search.trim();
       if (statusFilter !== 'all') params.attended = statusFilter === 'attended';
+      if (eventFilter !== 'all') params.eventId = eventFilter;
 
       const res = await apiGetAllCandidates(params);
       if (res.success && res.candidates) {
@@ -128,8 +132,16 @@ export default function CandidatesListTab() {
   };
 
   useEffect(() => {
+    apiGetAllEvents()
+      .then((res) => {
+        if (res.success && res.events) setEvents(res.events);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     fetchCandidates();
-  }, [statusFilter]);
+  }, [statusFilter, eventFilter]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -168,16 +180,44 @@ export default function CandidatesListTab() {
 
   const handleExportCSV = () => {
     if (candidates.length === 0) return;
-    const headers = ['Name', 'Mobile', 'SECTOR', 'Role', 'Ticket ID', 'Attended', 'Check-In Time', 'Registered At'];
+
+    // Collect any dynamic custom field keys across exported candidates
+    const customKeys = [];
+    candidates.forEach((c) => {
+      if (c.customFields && typeof c.customFields === 'object') {
+        Object.keys(c.customFields).forEach((k) => {
+          if (!customKeys.includes(k)) customKeys.push(k);
+        });
+      }
+    });
+
+    const headers = [
+      'Name',
+      'Mobile',
+      'SECTOR',
+      'Role',
+      'Event',
+      'Ticket ID',
+      'Attended',
+      'Check-In Time',
+      'Registered At',
+      ...customKeys,
+    ];
     const rows = candidates.map((c) => [
       `"${c.name}"`,
       `"${c.phone}"`,
       `"${c.unit}"`,
       `"${c.role || ''}"`,
+      `"${c.eventTitle || 'Main Portal'}"`,
       `"${c.ticketId}"`,
       c.attended ? 'Yes' : 'No',
       c.checkInTime ? `"${new Date(c.checkInTime).toLocaleString()}"` : '—',
       `"${new Date(c.createdAt).toLocaleString()}"`,
+      ...customKeys.map((k) => {
+        const v = c.customFields?.[k];
+        const formatted = Array.isArray(v) ? v.join('; ') : v ?? '';
+        return `"${String(formatted).replace(/"/g, '""')}"`;
+      }),
     ]);
     const csvContent =
       'data:text/csv;charset=utf-8,' +
@@ -248,6 +288,20 @@ export default function CandidatesListTab() {
         </form>
 
         <select
+          value={eventFilter}
+          onChange={(e) => setEventFilter(e.target.value)}
+          className="px-3 py-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl text-gray-700 font-medium focus:bg-white focus:ring-2 focus:ring-emerald-200 outline-none sm:w-48"
+        >
+          <option value="all">All Events</option>
+          <option value="default">Main Portal (General)</option>
+          {events.map((ev) => (
+            <option key={ev._id} value={ev._id}>
+              {ev.title}
+            </option>
+          ))}
+        </select>
+
+        <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-2.5 text-xs bg-gray-50 border border-gray-300 rounded-xl text-gray-700 font-medium focus:bg-white focus:ring-2 focus:ring-emerald-200 outline-none sm:w-40"
@@ -293,7 +347,14 @@ export default function CandidatesListTab() {
                 <tbody className="divide-y divide-gray-100">
                   {candidates.map((c) => (
                     <tr key={c._id} className="hover:bg-gray-50/70 transition-colors">
-                      <td className="py-3 px-4 font-bold text-gray-900 whitespace-nowrap">{c.name}</td>
+                      <td className="py-3 px-4 font-bold text-gray-900 whitespace-nowrap">
+                        <div>{c.name}</div>
+                        {c.eventTitle && (
+                          <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-semibold">
+                            {c.eventTitle}
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3 px-4 font-mono whitespace-nowrap">{c.phone}</td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold text-[11px] border border-emerald-200">
@@ -386,6 +447,11 @@ export default function CandidatesListTab() {
 
                   {/* Tags Row */}
                   <div className="flex flex-wrap gap-1.5">
+                    {c.eventTitle && (
+                      <span className="px-2 py-0.5 rounded bg-purple-50 text-purple-800 font-semibold text-[11px] border border-purple-200">
+                        {c.eventTitle}
+                      </span>
+                    )}
                     <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 font-semibold text-[11px] border border-emerald-200">
                       {c.unit}
                     </span>

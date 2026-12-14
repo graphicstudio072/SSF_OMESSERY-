@@ -22,24 +22,20 @@ const candidateSchema = new mongoose.Schema(
     },
     phone: {
       type: String,
-      required: [true, 'Phone number is required'],
+      default: '',
       trim: true,
       index: true,
     },
     unit: {
       type: String,
-      required: [true, 'Unit selection is required'],
+      default: 'General',
       trim: true,
       index: true,
     },
     role: {
       type: String,
-      required: [true, 'Role selection is required'],
+      default: '',
       trim: true,
-      enum: {
-        values: ROLES,
-        message: 'Please select a valid role',
-      },
       index: true,
     },
     ticketId: {
@@ -57,6 +53,29 @@ const candidateSchema = new mongoose.Schema(
     checkInTime: {
       type: Date,
       default: null,
+    },
+    // Event linkage (null for main/default portal registrations)
+    eventId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Event',
+      default: null,
+      index: true,
+    },
+    eventTitle: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    eventSlug: {
+      type: String,
+      default: '',
+      trim: true,
+      index: true,
+    },
+    // Dynamic custom form field values keyed by field id
+    customFields: {
+      type: mongoose.Schema.Types.Mixed,
+      default: {},
     },
   },
   { timestamps: true }

@@ -107,3 +107,22 @@ export const apiChangePin = (currentPin, newPin) =>
     method: 'POST',
     body: JSON.stringify({ currentPin, newPin }),
   });
+
+// Dynamic Form Builder
+export const apiGetActiveForm = () => request('/forms/active');
+export const apiGetAllForms = () => request('/forms');
+export const apiCreateForm = (body) =>
+  request('/forms', { method: 'POST', body: JSON.stringify(body) });
+export const apiUpdateForm = (id, body) =>
+  request(`/forms/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const apiDeleteForm = (id) => request(`/forms/${id}`, { method: 'DELETE' });
+
+// Events & Shareable Registration Links
+export const apiGetPublicEvent = (slugOrId) =>
+  request(`/events/public/${encodeURIComponent(slugOrId)}`);
+export const apiGetAllEvents = () => request('/events');
+export const apiCreateEvent = (body) =>
+  request('/events', { method: 'POST', body: JSON.stringify(body) });
+export const apiUpdateEvent = (id, body) =>
+  request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+export const apiDeleteEvent = (id) => request(`/events/${id}`, { method: 'DELETE' });
