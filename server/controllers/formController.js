@@ -1,5 +1,5 @@
 const FormConfig = require('../models/FormConfig');
-const { DEFAULT_FORM_FIELDS } = require('../models/FormConfig');
+const { DEFAULT_FORM_FIELDS, DEFAULT_FORM_DESIGN } = require('../models/FormConfig');
 
 // Ensure a default FormConfig exists in DB
 const ensureDefaultForm = async () => {
@@ -53,7 +53,7 @@ exports.getAllForms = async (req, res) => {
 // Admin: Create a new form template
 exports.createForm = async (req, res) => {
   try {
-    const { name, fields, isDefault } = req.body;
+    const { name, fields, design, isDefault } = req.body;
     if (!name || !name.trim()) {
       return res.status(400).json({ success: false, message: 'Form template name is required' });
     }
@@ -66,6 +66,7 @@ exports.createForm = async (req, res) => {
       name: name.trim(),
       isDefault: Boolean(isDefault),
       fields: Array.isArray(fields) && fields.length > 0 ? fields : DEFAULT_FORM_FIELDS,
+      design: design || DEFAULT_FORM_DESIGN,
     });
     await form.save();
 
@@ -83,11 +84,11 @@ exports.createForm = async (req, res) => {
   }
 };
 
-// Admin: Update a form template
+// Admin: Update a form template (fields + visual design)
 exports.updateForm = async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, fields, isDefault } = req.body;
+    const { name, fields, design, isDefault } = req.body;
 
     const form = await FormConfig.findById(id);
     if (!form) {
@@ -105,6 +106,15 @@ exports.updateForm = async (req, res) => {
       form.fields = fields;
     }
 
+    if (design !== undefined && typeof design === 'object') {
+      form.design = {
+        mode: design.mode || 'standard',
+        background: { ...DEFAULT_FORM_DESIGN.background, ...(design.background || {}) },
+        cardStyle: { ...DEFAULT_FORM_DESIGN.cardStyle, ...(design.cardStyle || {}) },
+        elements: Array.isArray(design.elements) ? design.elements : [],
+      };
+    }
+
     if (isDefault === true) {
       await FormConfig.updateMany({ _id: { $ne: id } }, { isDefault: false });
       form.isDefault = true;
@@ -114,13 +124,37 @@ exports.updateForm = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Form configuration saved successfully!',
+      message: 'Form configuration & design saved successfully!',
       form,
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
       message: 'Failed to update form configuration',
+      error: error.message,
+    });
+  }
+};
+
+// Admin: Upload visual designer asset (background or decorative graphic) to MongoDB as Base64 Data URI
+exports.uploadFormAsset = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No image file uploaded.' });
+    }
+
+    const base64 = req.file.buffer.toString('base64');
+    const assetUrl = `data:${req.file.mimetype};base64,${base64}`;
+
+    return res.status(200).json({
+      success: true,
+      message: 'Asset uploaded successfully!',
+      assetUrl,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to upload asset',
       error: error.message,
     });
   }

@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import TicketModal from '../components/TicketModal';
+import VisualFormLayout from '../components/VisualFormLayout';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiGetUnits,
@@ -62,6 +63,7 @@ export default function RegisterPage() {
   const [activeEvent, setActiveEvent] = useState(null);
   const [eventError, setEventError] = useState('');
   const [formFields, setFormFields] = useState(FALLBACK_FIELDS);
+  const [formDesign, setFormDesign] = useState(null);
   const [loadingForm, setLoadingForm] = useState(true);
 
   const [registrationScope, setRegistrationScope] = useState('sector'); // 'sector' | 'division'
@@ -125,11 +127,13 @@ export default function RegisterPage() {
             if (res.form?.fields?.length > 0) {
               setFormFields(res.form.fields);
             }
+            setFormDesign(res.form?.design || null);
           }
         } else {
           const res = await apiGetActiveForm();
           if (res.success && res.form?.fields?.length > 0) {
             setFormFields(res.form.fields);
+            setFormDesign(res.form?.design || null);
           }
         }
       } catch (err) {
@@ -529,11 +533,169 @@ export default function RegisterPage() {
     );
   };
 
+  const isVisualMode = formDesign?.mode === 'visual';
+  const cardStyle = formDesign?.cardStyle || {};
+
+  const renderTicketLookupAndGuidelines = () => (
+    <div className="space-y-5">
+      {/* Quick Ticket Lookup */}
+      <div className="bg-white rounded-3xl p-5 shadow-soft border border-emerald-100">
+        <div className="flex items-center space-x-2.5 mb-3">
+          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0">
+            <Search className="w-4 h-4" />
+          </div>
+          <div>
+            <h3 className="font-bold text-gray-900 text-sm">Already Registered?</h3>
+            <p className="text-[11px] text-gray-500">Retrieve your pass anytime</p>
+          </div>
+        </div>
+
+        <form onSubmit={handleSearchTicket} className="space-y-2">
+          <div className="relative">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Enter Ticket ID (e.g. SSF-OMY-100201)"
+              className="w-full pl-3 pr-16 py-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+            />
+            <button
+              type="submit"
+              disabled={searching || !searchQuery}
+              className="absolute right-1 top-1 bottom-1 px-3 bg-emerald-800 text-white rounded-lg text-xs font-semibold hover:bg-emerald-900 disabled:opacity-40 touch-manipulation"
+            >
+              {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Find'}
+            </button>
+          </div>
+          {searchError && (
+            <p className="text-[11px] text-red-600">{searchError}</p>
+          )}
+        </form>
+      </div>
+
+      {/* Guidelines */}
+      <div className="bg-emerald-50/90 rounded-3xl p-5 border border-emerald-100/80">
+        <h4 className="font-bold text-emerald-900 text-xs uppercase tracking-wider mb-2.5">
+          Important Guidelines
+        </h4>
+        <ul className="space-y-2 text-xs text-emerald-950/80">
+          {[
+            'One registration per mobile number is permitted.',
+            'Download or screenshot your QR entry pass after registering.',
+            'Present your pass at the entrance scanner counter for instant verification.',
+          ].map((text, i) => (
+            <li key={i} className="flex items-start">
+              <Check className="w-3.5 h-3.5 mr-2 text-emerald-600 flex-shrink-0 mt-0.5" />
+              <span>{text}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+
+  const renderFormCardBody = () => (
+    <>
+      <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+        <div>
+          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
+            {activeEvent ? activeEvent.title : 'Candidate Entry'}
+          </span>
+          <h2
+            style={isVisualMode && cardStyle.labelColor ? { color: cardStyle.labelColor } : undefined}
+            className="text-lg sm:text-2xl font-bold text-gray-900"
+          >
+            Delegate Registration
+          </h2>
+        </div>
+        <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+          <Ticket className="w-5 h-5" />
+        </div>
+      </div>
+
+      {eventError ? (
+        <div className="mt-6 p-5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-sm flex items-start space-x-3">
+          <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+          <div>
+            <p className="font-bold">Registration Unavailable</p>
+            <p className="text-xs mt-1">{eventError}</p>
+          </div>
+        </div>
+      ) : loadingForm ? (
+        <div className="py-12 flex items-center justify-center text-xs text-gray-400 space-x-2">
+          <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+          <span>Loading registration form...</span>
+        </div>
+      ) : (
+        <>
+          {formSuccess && (
+            <div className="mt-4 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+              <span>{formSuccess}</span>
+            </div>
+          )}
+
+          {formError && (
+            <div className="mt-4 p-3.5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
+              <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleRegister} className="mt-5 space-y-4 text-left">
+            {formFields.map((field) => renderField(field))}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              style={
+                isVisualMode && cardStyle.buttonBg
+                  ? { backgroundColor: cardStyle.buttonBg, color: cardStyle.buttonText || '#FFFFFF' }
+                  : undefined
+              }
+              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 touch-manipulation"
+            >
+              {submitting ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Generating Entry Pass...</span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {(isVisualMode && cardStyle.submitLabel) || 'Complete Registration & Get Ticket'}
+                  </span>
+                  <ChevronRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+        </>
+      )}
+
+      <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-center space-x-2 text-xs text-gray-500">
+        <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+        <span>Instant QR pass generation • Free &amp; Secure Registration</span>
+      </div>
+    </>
+  );
+
   return (
     <div className="min-h-screen flex flex-col bg-[#F8FAF9] text-gray-900">
       <Header isAdmin={false} />
 
-      <main className="flex-1 pb-12">
+      {isVisualMode ? (
+        <main className="flex-1">
+          <VisualFormLayout
+            design={formDesign}
+            activeEvent={activeEvent}
+            footerSlot={renderTicketLookupAndGuidelines()}
+          >
+            {renderFormCardBody()}
+          </VisualFormLayout>
+        </main>
+      ) : (
+        <main className="flex-1 pb-12">
         {/* Hero Section */}
         <section className="relative overflow-hidden bg-gradient-to-b from-white via-emerald-50/40 to-transparent pt-8 pb-10 sm:pt-14 sm:pb-16 border-b border-emerald-100/60">
           <div className="absolute inset-0 bg-[radial-gradient(#15803d_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.04] pointer-events-none"></div>
@@ -754,6 +916,7 @@ export default function RegisterPage() {
           </div>
         </div>
       </main>
+      )}
 
       <TicketModal
         candidate={ticketModalData}

@@ -116,6 +116,11 @@ export const apiCreateForm = (body) =>
 export const apiUpdateForm = (id, body) =>
   request(`/forms/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const apiDeleteForm = (id) => request(`/forms/${id}`, { method: 'DELETE' });
+export const apiUploadFormAsset = (file) => {
+  const formData = new FormData();
+  formData.append('asset', file);
+  return request('/forms/upload-asset', { method: 'POST', body: formData });
+};
 
 // Events & Shareable Registration Links
 export const apiGetPublicEvent = (slugOrId) =>
