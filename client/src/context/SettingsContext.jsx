@@ -32,6 +32,22 @@ export const defaultSettings = {
       borderColor: '#FFFFFF',
     },
   },
+  badgeTemplateUrl: '',
+  badgeTemplateConfig: {
+    photo: {
+      enabled: true,
+      x: 50,
+      y: 32,
+      width: 34,
+      height: 28,
+      shape: 'circle',
+      borderWidth: 3,
+      borderColor: '#FFFFFF',
+    },
+    name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
+    unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
+    sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+  },
   contactPhone: '+91 97400 00000',
   contactEmail: 'ssfomesserydivision@gmail.com',
 };

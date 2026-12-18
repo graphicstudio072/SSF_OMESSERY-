@@ -12,6 +12,8 @@
     "canvas-confetti": "^1.9.3",
     "html-to-image": "^1.11.11",
     "html5-qrcode": "^2.3.8",
+    "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^0.460.0",
     "qrcode.react": "^4.1.0",
     "react": "^18.3.1",

@@ -12,5 +12,6 @@ router.put('/', authMiddleware, settingController.updateSettings);
 router.post('/upload-logo', authMiddleware, upload.single('logo'), settingController.uploadLogo);
 router.post('/upload-poster', authMiddleware, upload.single('poster'), settingController.uploadPoster);
 router.post('/upload-ticket-template', authMiddleware, upload.single('template'), settingController.uploadTicketTemplate);
+router.post('/upload-badge-template', authMiddleware, upload.single('template'), settingController.uploadBadgeTemplate);
 
 module.exports = router;

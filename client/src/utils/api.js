@@ -68,6 +68,11 @@ export const apiUploadTicketTemplate = (file) => {
   formData.append('template', file);
   return request('/settings/upload-ticket-template', { method: 'POST', body: formData });
 };
+export const apiUploadBadgeTemplate = (file) => {
+  const formData = new FormData();
+  formData.append('template', file);
+  return request('/settings/upload-badge-template', { method: 'POST', body: formData });
+};
 
 // Units
 export const apiGetUnits = () => request('/units');

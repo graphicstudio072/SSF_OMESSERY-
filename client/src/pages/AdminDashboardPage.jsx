@@ -8,6 +8,7 @@ import AttendanceReportTab from '../tabs/AttendanceReportTab';
 import CandidatesListTab from '../tabs/CandidatesListTab';
 import SettingsTab from '../tabs/SettingsTab';
 import TicketTemplateTab from '../tabs/TicketTemplateTab';
+import BadgeTemplateTab from '../tabs/BadgeTemplateTab';
 import FormBuilderTab from '../tabs/FormBuilderTab';
 import EventsTab from '../tabs/EventsTab';
 import { useSettings } from '../context/SettingsContext';
@@ -23,6 +24,7 @@ import {
   Users,
   Sliders,
   LayoutTemplate,
+  BadgeCheck,
   ClipboardList,
   CalendarPlus,
   Check,
@@ -143,6 +145,12 @@ export default function AdminDashboardPage() {
       label: 'Ticket Template Settings',
       subtitle: 'Custom template & field placement',
       icon: LayoutTemplate,
+    },
+    {
+      id: 'badge-template',
+      label: 'Badge Template Designer',
+      subtitle: 'ID badge layout & photo frame',
+      icon: BadgeCheck,
     },
   ];
 
@@ -288,6 +296,7 @@ export default function AdminDashboardPage() {
           {activeTab === 'events' && <EventsTab />}
           {activeTab === 'form-builder' && <FormBuilderTab />}
           {activeTab === 'ticket-template' && <TicketTemplateTab />}
+          {activeTab === 'badge-template' && <BadgeTemplateTab />}
         </div>
       </main>
 

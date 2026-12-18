@@ -17,6 +17,22 @@ const DEFAULT_TICKET_TEMPLATE_CONFIG = {
   },
 };
 
+const DEFAULT_BADGE_TEMPLATE_CONFIG = {
+  photo: {
+    enabled: true,
+    x: 50,
+    y: 32,
+    width: 34,
+    height: 28,
+    shape: 'circle',
+    borderWidth: 3,
+    borderColor: '#FFFFFF',
+  },
+  name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
+  unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
+  sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+};
+
 // Get public website & event settings (strips adminPin)
 exports.getSettings = async (req, res) => {
   try {
@@ -42,6 +58,8 @@ exports.getSettings = async (req, res) => {
       headingColor: setting.headingColor || '#111827',
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
+      badgeTemplateUrl: setting.badgeTemplateUrl || '',
+      badgeTemplateConfig: setting.badgeTemplateConfig || DEFAULT_BADGE_TEMPLATE_CONFIG,
       contactPhone: setting.contactPhone,
       contactEmail: setting.contactEmail,
       updatedAt: setting.updatedAt,
@@ -80,6 +98,8 @@ exports.updateSettings = async (req, res) => {
       headingColor,
       ticketTemplateUrl,
       ticketTemplateConfig,
+      badgeTemplateUrl,
+      badgeTemplateConfig,
       contactPhone,
       contactEmail,
       logoUrl,
@@ -103,6 +123,15 @@ exports.updateSettings = async (req, res) => {
         ticketId: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.ticketId, ...(ticketTemplateConfig.ticketId || {}) },
         unit: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.unit, ...(ticketTemplateConfig.unit || {}) },
         photo: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.photo, ...(ticketTemplateConfig.photo || {}) },
+      };
+    }
+    if (badgeTemplateUrl !== undefined) setting.badgeTemplateUrl = badgeTemplateUrl.trim();
+    if (badgeTemplateConfig !== undefined) {
+      setting.badgeTemplateConfig = {
+        photo: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.photo, ...(badgeTemplateConfig.photo || {}) },
+        name: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.name, ...(badgeTemplateConfig.name || {}) },
+        unit: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.unit, ...(badgeTemplateConfig.unit || {}) },
+        sector: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.sector, ...(badgeTemplateConfig.sector || {}) },
       };
     }
     if (contactPhone !== undefined) setting.contactPhone = contactPhone.trim();
@@ -208,6 +237,35 @@ exports.uploadTicketTemplate = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to upload ticket template',
+      error: error.message,
+    });
+  }
+};
+
+// Upload Custom Badge Template Background (Admin protected - stored persistently in MongoDB)
+exports.uploadBadgeTemplate = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No badge template image uploaded.' });
+    }
+
+    const base64 = req.file.buffer.toString('base64');
+    const fileUrl = `data:${req.file.mimetype};base64,${base64}`;
+
+    let setting = await Setting.findOne();
+    if (!setting) setting = new Setting();
+    setting.badgeTemplateUrl = fileUrl;
+    await setting.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Badge template uploaded and saved persistently!',
+      badgeTemplateUrl: fileUrl,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to upload badge template',
       error: error.message,
     });
   }

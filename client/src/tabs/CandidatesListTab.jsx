@@ -5,7 +5,16 @@ import {
   apiDeleteCandidate,
   apiGetAllEvents,
 } from '../utils/api';
+import { useSettings } from '../context/SettingsContext';
 import TicketModal from '../components/TicketModal';
+import BadgeCard from '../components/BadgeCard';
+import {
+  exportSingleBadgePng,
+  exportSingleBadgePdf,
+  exportBulkBadgesZip,
+  exportBulkBadgesPdf,
+  exportA3PrintSheetPdf,
+} from '../utils/badgeExport';
 import {
   Users,
   Search,
@@ -18,6 +27,10 @@ import {
   X,
   AlertTriangle,
   Briefcase,
+  BadgeCheck,
+  FileArchive,
+  Printer,
+  FileText,
 } from 'lucide-react';
 
 // --- Toast Notification Component ---
@@ -96,6 +109,7 @@ function DeleteConfirmModal({ candidate, onConfirm, onCancel, loading }) {
 }
 
 export default function CandidatesListTab() {
+  const { settings, resolveImageUrl } = useSettings();
   const [candidates, setCandidates] = useState([]);
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -103,6 +117,12 @@ export default function CandidatesListTab() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [eventFilter, setEventFilter] = useState('all');
   const [activeTicket, setActiveTicket] = useState(null);
+  const [activeBadgeCandidate, setActiveBadgeCandidate] = useState(null);
+
+  // Multi-select & bulk badge export state
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [exportProgress, setExportProgress] = useState(null);
+  const [a3Orientation, setA3Orientation] = useState('portrait'); // 'portrait' | 'landscape'
 
   // Delete state
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -175,6 +195,39 @@ export default function CandidatesListTab() {
       showToast(err.message || 'Server error during deletion.', 'error');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedIds.length === candidates.length) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(candidates.map((c) => c._id));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const getTargetCandidates = (useSelectedOnly) => {
+    if (useSelectedOnly) {
+      return candidates.filter((c) => selectedIds.includes(c._id));
+    }
+    return candidates;
+  };
+
+  const runExport = async (label, fn) => {
+    try {
+      setExportProgress({ current: 0, total: 1, label: `Starting ${label}...` });
+      await fn();
+      showToast(`${label} downloaded successfully!`, 'success');
+    } catch (err) {
+      showToast(`Export failed: ${err.message}`, 'error');
+    } finally {
+      setExportProgress(null);
     }
   };
 
@@ -316,6 +369,129 @@ export default function CandidatesListTab() {
         </span>
       </div>
 
+      {/* Bulk Badge & A3 Print Sheet Toolbar */}
+      {candidates.length > 0 && (
+        <div className="bg-emerald-50/50 p-3.5 rounded-2xl border border-emerald-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-bold text-emerald-950">
+              {selectedIds.length > 0
+                ? `${selectedIds.length} Selected`
+                : `Bulk Badges (${candidates.length} Total)`}
+            </span>
+
+            {selectedIds.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  disabled={!!exportProgress}
+                  onClick={() =>
+                    runExport('Selected Badges ZIP', () =>
+                      exportBulkBadgesZip(
+                        getTargetCandidates(true),
+                        settings,
+                        resolveImageUrl,
+                        setExportProgress
+                      )
+                    )
+                  }
+                  className="inline-flex items-center space-x-1 px-3 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-semibold disabled:opacity-50"
+                >
+                  <FileArchive className="w-3.5 h-3.5" />
+                  <span>Download Selected (ZIP)</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={!!exportProgress}
+                  onClick={() =>
+                    runExport('Selected Badges PDF', () =>
+                      exportBulkBadgesPdf(
+                        getTargetCandidates(true),
+                        settings,
+                        resolveImageUrl,
+                        setExportProgress
+                      )
+                    )
+                  }
+                  className="inline-flex items-center space-x-1 px-3 py-1.5 bg-white hover:bg-gray-100 text-emerald-900 border border-emerald-300 rounded-xl font-semibold disabled:opacity-50"
+                >
+                  <FileText className="w-3.5 h-3.5" />
+                  <span>Selected PDF</span>
+                </button>
+              </>
+            )}
+
+            <button
+              type="button"
+              disabled={!!exportProgress}
+              onClick={() =>
+                runExport('All Badges ZIP', () =>
+                  exportBulkBadgesZip(
+                    candidates,
+                    settings,
+                    resolveImageUrl,
+                    setExportProgress
+                  )
+                )
+              }
+              className="inline-flex items-center space-x-1 px-3 py-1.5 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-200 rounded-xl font-semibold disabled:opacity-50"
+            >
+              <FileArchive className="w-3.5 h-3.5" />
+              <span>Download All Badges (ZIP)</span>
+            </button>
+          </div>
+
+          {/* A3 9-up Print Sheet Controls */}
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <select
+              value={a3Orientation}
+              onChange={(e) => setA3Orientation(e.target.value)}
+              className="px-2.5 py-1.5 bg-white border border-emerald-200 rounded-xl text-[11px] font-semibold text-gray-700 outline-none"
+              title="A3 Sheet Orientation"
+            >
+              <option value="portrait">A3 Portrait (297×420mm)</option>
+              <option value="landscape">A3 Landscape (420×297mm)</option>
+            </select>
+
+            <button
+              type="button"
+              disabled={!!exportProgress}
+              onClick={() => {
+                const list = selectedIds.length > 0 ? getTargetCandidates(true) : candidates;
+                runExport('A3 Print Sheet (9-up)', () =>
+                  exportA3PrintSheetPdf(
+                    list,
+                    settings,
+                    resolveImageUrl,
+                    { orientation: a3Orientation, marginMm: 10, gapMm: 6, showCropMarks: true },
+                    setExportProgress
+                  )
+                );
+              }}
+              className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 bg-gradient-to-r from-emerald-800 to-teal-700 hover:from-emerald-900 hover:to-teal-800 text-white rounded-xl font-bold shadow-sm disabled:opacity-50"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>
+                Export A3 Print Sheet (9-up)
+                {selectedIds.length > 0 ? ` · ${selectedIds.length}` : ''}
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Progress Banner */}
+      {exportProgress && (
+        <div className="p-3 bg-emerald-900 text-white rounded-2xl text-xs flex items-center justify-between shadow-md">
+          <div className="flex items-center space-x-2.5">
+            <Loader2 className="w-4 h-4 animate-spin text-emerald-300" />
+            <span className="font-semibold">{exportProgress.label}</span>
+          </div>
+          <span className="font-mono text-emerald-200">
+            {exportProgress.current} / {exportProgress.total}
+          </span>
+        </div>
+      )}
+
       {/* Candidate List */}
       <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
         {loading ? (
@@ -334,6 +510,15 @@ export default function CandidatesListTab() {
               <table className="w-full text-left text-xs text-gray-600">
                 <thead className="bg-gray-50 text-gray-700 uppercase font-bold text-[10px] tracking-wider border-b border-gray-200">
                   <tr>
+                    <th className="py-3 px-3 w-8">
+                      <input
+                        type="checkbox"
+                        checked={candidates.length > 0 && selectedIds.length === candidates.length}
+                        onChange={toggleSelectAll}
+                        className="accent-emerald-700 rounded cursor-pointer"
+                        title="Select All"
+                      />
+                    </th>
                     <th className="py-3 px-4">Delegate Name</th>
                     <th className="py-3 px-4">Mobile</th>
                     <th className="py-3 px-4">SECTOR</th>
@@ -347,6 +532,14 @@ export default function CandidatesListTab() {
                 <tbody className="divide-y divide-gray-100">
                   {candidates.map((c) => (
                     <tr key={c._id} className="hover:bg-gray-50/70 transition-colors">
+                      <td className="py-3 px-3">
+                        <input
+                          type="checkbox"
+                          checked={selectedIds.includes(c._id)}
+                          onChange={() => toggleSelectOne(c._id)}
+                          className="accent-emerald-700 rounded cursor-pointer"
+                        />
+                      </td>
                       <td className="py-3 px-4 font-bold text-gray-900 whitespace-nowrap">
                         <div>{c.name}</div>
                         {c.eventTitle && (
@@ -395,9 +588,19 @@ export default function CandidatesListTab() {
                             type="button"
                             onClick={() => setActiveTicket(c)}
                             className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors touch-manipulation"
+                            title="View Pass"
                           >
                             <Eye className="w-3.5 h-3.5" />
                             <span>Pass</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActiveBadgeCandidate(c)}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors touch-manipulation"
+                            title="Download Badge"
+                          >
+                            <BadgeCheck className="w-3.5 h-3.5" />
+                            <span>Badge</span>
                           </button>
                           <button
                             type="button"
@@ -419,13 +622,29 @@ export default function CandidatesListTab() {
             <div className="sm:hidden divide-y divide-gray-100">
               {candidates.map((c) => (
                 <div key={c._id} className="p-4 space-y-3">
-                  {/* Top Row: Name + Delete */}
+                  {/* Top Row: Select + Name + Actions */}
                   <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-gray-900 text-sm leading-tight">{c.name}</p>
-                      <p className="font-mono text-xs text-gray-500 mt-0.5">{c.phone}</p>
+                    <div className="flex items-start space-x-2.5 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(c._id)}
+                        onChange={() => toggleSelectOne(c._id)}
+                        className="mt-1 accent-emerald-700 rounded cursor-pointer"
+                      />
+                      <div className="min-w-0">
+                        <p className="font-bold text-gray-900 text-sm leading-tight">{c.name}</p>
+                        <p className="font-mono text-xs text-gray-500 mt-0.5">{c.phone}</p>
+                      </div>
                     </div>
                     <div className="flex items-center space-x-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setActiveBadgeCandidate(c)}
+                        className="p-2 text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl touch-manipulation"
+                        title="Download Badge"
+                      >
+                        <BadgeCheck className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => setActiveTicket(c)}
@@ -500,6 +719,55 @@ export default function CandidatesListTab() {
         isOpen={!!activeTicket}
         onClose={() => setActiveTicket(null)}
       />
+
+      {/* Single Badge Preview & Download Modal */}
+      {activeBadgeCandidate && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="relative bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-emerald-100 space-y-4">
+            <button
+              type="button"
+              onClick={() => setActiveBadgeCandidate(null)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700 bg-gray-100 hover:bg-gray-200 rounded-full p-1.5"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="text-center">
+              <h3 className="text-lg font-bold text-gray-900">Delegate ID Badge</h3>
+              <p className="text-xs text-gray-500">{activeBadgeCandidate.name}</p>
+            </div>
+
+            <BadgeCard candidate={activeBadgeCandidate} />
+
+            <div className="grid grid-cols-2 gap-2.5 text-xs font-bold">
+              <button
+                type="button"
+                onClick={() =>
+                  runExport('Badge PNG', () =>
+                    exportSingleBadgePng(activeBadgeCandidate, settings, resolveImageUrl)
+                  )
+                }
+                className="flex items-center justify-center space-x-1.5 py-2.5 px-3 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  runExport('Badge PDF', () =>
+                    exportSingleBadgePdf(activeBadgeCandidate, settings, resolveImageUrl)
+                  )
+                }
+                className="flex items-center justify-center space-x-1.5 py-2.5 px-3 bg-indigo-700 hover:bg-indigo-800 text-white rounded-xl shadow-sm"
+              >
+                <FileText className="w-4 h-4" />
+                <span>Download PDF</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
