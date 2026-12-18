@@ -100,7 +100,7 @@ const settingSchema = new mongoose.Schema(
     },
     contactEmail: {
       type: String,
-      default: 'ssfputhursector@gmail.com',
+      default: 'ssfomesserydivision@gmail.com',
     },
   },
   { timestamps: true }

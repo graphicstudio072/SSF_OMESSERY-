@@ -37,7 +37,7 @@ const seedDatabase = async () => {
         theme: 'white-green',
         adminPin: process.env.ADMIN_PIN || '7860',
         contactPhone: '+91 97400 00000',
-        contactEmail: 'ssfputhursector@gmail.com',
+        contactEmail: 'ssfomesserydivision@gmail.com',
       });
       await defaultSetting.save();
       console.log('✅ Default settings seeded successfully.');

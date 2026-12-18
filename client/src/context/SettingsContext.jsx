@@ -23,7 +23,7 @@ export const defaultSettings = {
     unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
   },
   contactPhone: '+91 97400 00000',
-  contactEmail: 'ssfputhursector@gmail.com',
+  contactEmail: 'ssfomesserydivision@gmail.com',
 };
 
 export const SettingsProvider = ({ children }) => {
