@@ -20,6 +20,7 @@ import {
   AlignCenter,
   AlignRight,
   RotateCcw,
+  Camera,
 } from 'lucide-react';
 
 const DEFAULT_CONFIG = {
@@ -27,12 +28,22 @@ const DEFAULT_CONFIG = {
   name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
   ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
   unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  photo: {
+    enabled: true,
+    x: 74,
+    y: 26,
+    width: 20,
+    height: 24,
+    shape: 'rounded',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
 };
 
 const SAMPLE_DATA = {
   name: 'Mohammed Fayis',
   ticketId: 'SSF-OMY-100201',
-  unit: 'Puthur',
+  unit: 'Omessery',
 };
 
 const FIELD_META = [
@@ -40,7 +51,14 @@ const FIELD_META = [
   { key: 'ticketId', label: 'Ticket Number', icon: Hash },
   { key: 'unit', label: 'SECTOR', icon: Building2 },
   { key: 'qr', label: 'QR Code', icon: QrCode },
+  { key: 'photo', label: 'Photo', icon: Camera },
 ];
+
+const getPhotoBorderRadius = (shape) => {
+  if (shape === 'circle') return '9999px';
+  if (shape === 'square') return '0px';
+  return '14px';
+};
 
 export default function TicketTemplateTab() {
   const { settings, refreshSettings, resolveImageUrl } = useSettings();
@@ -50,6 +68,7 @@ export default function TicketTemplateTab() {
     name: { ...DEFAULT_CONFIG.name, ...(settings.ticketTemplateConfig?.name || {}) },
     ticketId: { ...DEFAULT_CONFIG.ticketId, ...(settings.ticketTemplateConfig?.ticketId || {}) },
     unit: { ...DEFAULT_CONFIG.unit, ...(settings.ticketTemplateConfig?.unit || {}) },
+    photo: { ...DEFAULT_CONFIG.photo, ...(settings.ticketTemplateConfig?.photo || {}) },
   }));
 
   const [selectedField, setSelectedField] = useState('name');
@@ -71,6 +90,7 @@ export default function TicketTemplateTab() {
         name: { ...DEFAULT_CONFIG.name, ...(settings.ticketTemplateConfig.name || {}) },
         ticketId: { ...DEFAULT_CONFIG.ticketId, ...(settings.ticketTemplateConfig.ticketId || {}) },
         unit: { ...DEFAULT_CONFIG.unit, ...(settings.ticketTemplateConfig.unit || {}) },
+        photo: { ...DEFAULT_CONFIG.photo, ...(settings.ticketTemplateConfig.photo || {}) },
       });
     }
   }, [settings.ticketTemplateConfig]);
@@ -453,6 +473,42 @@ export default function TicketTemplateTab() {
                     className="w-full h-full"
                   />
                 </div>
+
+                {/* 5. Registrant Photo Placeholder */}
+                {config.photo?.enabled !== false && (
+                  <div
+                    onPointerDown={(e) => handlePointerDown(e, 'photo')}
+                    style={{
+                      position: 'absolute',
+                      left: `${config.photo.x}%`,
+                      top: `${config.photo.y}%`,
+                      transform: 'translate(-50%, -50%)',
+                      width: `${config.photo.width}%`,
+                      height: `${config.photo.height}%`,
+                      borderRadius: getPhotoBorderRadius(config.photo.shape),
+                      border:
+                        config.photo.borderWidth > 0
+                          ? `${config.photo.borderWidth}px solid ${config.photo.borderColor || '#FFFFFF'}`
+                          : 'none',
+                    }}
+                    className={`overflow-hidden bg-emerald-50 flex flex-col items-center justify-center shadow-md ${
+                      previewMode
+                        ? ''
+                        : `cursor-move ${
+                            selectedField === 'photo'
+                              ? 'ring-2 ring-emerald-600'
+                              : 'ring-1 ring-dashed ring-emerald-500/70'
+                          }`
+                    }`}
+                  >
+                    <User className="w-1/2 h-1/2 text-emerald-700/60" />
+                    {!previewMode && (
+                      <span className="text-[9px] font-bold uppercase tracking-wider text-emerald-800/80">
+                        Photo
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -529,6 +585,104 @@ export default function TicketTemplateTab() {
                   onChange={(e) => updateField('qr', { size: Number(e.target.value) })}
                   className="w-full accent-emerald-700"
                 />
+              </div>
+            ) : selectedField === 'photo' ? (
+              <div className="space-y-4 text-xs">
+                <label className="inline-flex items-center space-x-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={config.photo.enabled !== false}
+                    onChange={(e) => updateField('photo', { enabled: e.target.checked })}
+                    className="accent-emerald-700 rounded"
+                  />
+                  <span className="font-semibold text-gray-700">Show Registrant Photo on Ticket</span>
+                </label>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Width ({config.photo.width}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={8}
+                      max={45}
+                      step={1}
+                      value={config.photo.width}
+                      onChange={(e) => updateField('photo', { width: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Height ({config.photo.height}%)
+                    </label>
+                    <input
+                      type="range"
+                      min={8}
+                      max={50}
+                      step={1}
+                      value={config.photo.height}
+                      onChange={(e) => updateField('photo', { height: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-gray-700 mb-1">Frame Shape</label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {[
+                      { val: 'square', label: 'Square' },
+                      { val: 'rounded', label: 'Rounded' },
+                      { val: 'circle', label: 'Circle' },
+                    ].map(({ val, label }) => (
+                      <button
+                        key={val}
+                        type="button"
+                        onClick={() => updateField('photo', { shape: val })}
+                        className={`py-2 rounded-xl border font-semibold transition-all ${
+                          config.photo.shape === val
+                            ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                            : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">
+                      Border ({config.photo.borderWidth}px)
+                    </label>
+                    <input
+                      type="range"
+                      min={0}
+                      max={8}
+                      step={1}
+                      value={config.photo.borderWidth}
+                      onChange={(e) => updateField('photo', { borderWidth: Number(e.target.value) })}
+                      className="w-full accent-emerald-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-gray-700 mb-1">Border Color</label>
+                    <div className="flex items-center space-x-2 p-1.5 bg-gray-50 border border-gray-200 rounded-xl">
+                      <input
+                        type="color"
+                        value={config.photo.borderColor || '#FFFFFF'}
+                        onChange={(e) => updateField('photo', { borderColor: e.target.value })}
+                        className="w-8 h-8 rounded-lg border-0 cursor-pointer bg-transparent"
+                      />
+                      <span className="font-mono text-[11px] uppercase text-gray-700">
+                        {config.photo.borderColor || '#FFFFFF'}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             ) : (
               <div className="space-y-4 text-xs">

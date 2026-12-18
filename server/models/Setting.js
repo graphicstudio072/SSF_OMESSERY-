@@ -89,6 +89,16 @@ const settingSchema = new mongoose.Schema(
         align: { type: String, default: 'left', enum: ['left', 'center', 'right'] },
         fontWeight: { type: String, default: '600' },
       },
+      photo: {
+        enabled: { type: Boolean, default: true },
+        x: { type: Number, default: 74 },
+        y: { type: Number, default: 26 },
+        width: { type: Number, default: 20 },
+        height: { type: Number, default: 24 },
+        shape: { type: String, default: 'rounded', enum: ['square', 'rounded', 'circle'] },
+        borderWidth: { type: Number, default: 2 },
+        borderColor: { type: String, default: '#FFFFFF' },
+      },
     },
     adminPin: {
       type: String,

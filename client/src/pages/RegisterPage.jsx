@@ -12,6 +12,7 @@ import {
   apiRegisterCandidate,
   apiGetCandidateByTicket,
 } from '../utils/api';
+import { compressImageToDataUrl } from '../utils/ticketDownload';
 import {
   User,
   Phone,
@@ -30,6 +31,9 @@ import {
   ArrowDown,
   Check,
   Plus,
+  Camera,
+  Trash2,
+  RefreshCw,
 } from 'lucide-react';
 
 const ROLES = [
@@ -75,6 +79,9 @@ export default function RegisterPage() {
     role: '',
   });
   const [customValues, setCustomValues] = useState({});
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const photoInputRef = useRef(null);
 
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
@@ -173,6 +180,23 @@ export default function RegisterPage() {
     setFormError('');
   };
 
+  const handlePhotoChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setFormError('');
+    setPhotoProcessing(true);
+    try {
+      const compressedDataUrl = await compressImageToDataUrl(file, 480, 0.82);
+      setPhotoUrl(compressedDataUrl);
+    } catch (err) {
+      setFormError(err.message || 'Could not process selected photo.');
+    } finally {
+      setPhotoProcessing(false);
+    }
+  };
+
   const handleRegister = async (e) => {
     e.preventDefault();
     setFormError('');
@@ -232,6 +256,7 @@ export default function RegisterPage() {
         role: formData.role,
         eventId: activeEvent?._id || undefined,
         eventSlug: activeEvent?.slug || undefined,
+        photoUrl: photoUrl || '',
         customFields: customValues,
       });
 
@@ -245,6 +270,7 @@ export default function RegisterPage() {
           setFormSuccess('Registration successful! Your ticket has been generated.');
           setFormData((prev) => ({ ...prev, name: '', phone: '', role: '' }));
           setCustomValues({});
+          setPhotoUrl('');
         }
       } else {
         setFormError(res.message || 'Registration failed. Please try again.');
@@ -763,6 +789,102 @@ export default function RegisterPage() {
 
           <form onSubmit={handleRegister} className="mt-5 space-y-4 text-left">
             {formFields.map((field) => renderField(field))}
+
+            {/* Personal Photo Upload Field */}
+            <div>
+              <label className={labelBaseClass}>
+                Upload Personal Photo (Passport size / Clear face)
+              </label>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+
+              {photoUrl ? (
+                <div
+                  className={`flex items-center gap-4 p-3 rounded-2xl border ${
+                    darkTheme
+                      ? 'bg-white/10 border-white/20'
+                      : 'bg-gray-50 border-gray-200'
+                  }`}
+                >
+                  <div className="w-16 h-16 rounded-2xl overflow-hidden border border-white/30 bg-white/10 flex-shrink-0">
+                    <img
+                      src={photoUrl}
+                      alt="Personal Preview"
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-1.5">
+                    <p className={`text-xs font-semibold truncate ${darkTheme ? 'text-white' : 'text-gray-800'}`}>
+                      Photo ready for entry pass
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => photoInputRef.current?.click()}
+                        disabled={photoProcessing}
+                        className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                          darkTheme
+                            ? 'bg-white/15 hover:bg-white/25 text-white border border-white/20'
+                            : 'bg-white hover:bg-gray-100 text-gray-800 border border-gray-300'
+                        }`}
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        <span>Change</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPhotoUrl('')}
+                        className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
+                          darkTheme
+                            ? 'bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/30'
+                            : 'bg-red-50 hover:bg-red-100 text-red-700 border border-red-200'
+                        }`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remove</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={photoProcessing}
+                  className={`w-full py-4 px-4 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center space-y-1.5 transition-all touch-manipulation ${
+                    darkTheme
+                      ? 'bg-white/5 hover:bg-white/10 border-white/25 text-purple-100'
+                      : 'bg-gray-50/70 hover:bg-gray-100 border-gray-300 text-gray-600'
+                  }`}
+                >
+                  {photoProcessing ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin text-pink-400" />
+                      <span className="text-xs font-semibold">Optimizing photo...</span>
+                    </>
+                  ) : (
+                    <>
+                      <div
+                        className={`w-9 h-9 rounded-xl flex items-center justify-center ${
+                          darkTheme ? 'bg-pink-500/20 text-pink-300' : 'bg-emerald-50 text-emerald-700'
+                        }`}
+                      >
+                        <Camera className="w-5 h-5" />
+                      </div>
+                      <span className="text-xs font-bold">Tap to Upload Photo</span>
+                      <span className={`text-[10px] ${darkTheme ? 'text-purple-200/70' : 'text-gray-400'}`}>
+                        JPG, JPEG, PNG or WebP (auto-compressed)
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
+            </div>
 
             <button
               type="submit"

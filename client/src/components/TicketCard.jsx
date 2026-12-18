@@ -1,13 +1,23 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useSettings } from '../context/SettingsContext';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, User } from 'lucide-react';
 
 const DEFAULT_CONFIG = {
   qr: { x: 74, y: 58, size: 22 },
   name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
   ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
   unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  photo: {
+    enabled: true,
+    x: 74,
+    y: 26,
+    width: 20,
+    height: 24,
+    shape: 'rounded',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
 };
 
 const getTransform = (align) => {
@@ -16,10 +26,21 @@ const getTransform = (align) => {
   return 'translate(0%, -50%)';
 };
 
+const getPhotoBorderRadius = (shape) => {
+  if (shape === 'circle') return '9999px';
+  if (shape === 'square') return '0px';
+  return '14px';
+};
+
 export default function TicketCard({ candidate, id = 'printable-ticket' }) {
   const { settings, resolveImageUrl } = useSettings();
   const containerRef = useRef(null);
   const [containerWidth, setContainerWidth] = useState(440);
+  const [photoFailed, setPhotoFailed] = useState(false);
+
+  useEffect(() => {
+    setPhotoFailed(false);
+  }, [candidate?.photoUrl]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -36,7 +57,6 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
 
   if (!candidate) return null;
 
-  // Payload encoded in the QR code (preserves existing verification logic)
   const qrPayload = JSON.stringify({
     ticketId: candidate.ticketId,
     name: candidate.name,
@@ -49,7 +69,12 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
     name: { ...DEFAULT_CONFIG.name, ...(settings.ticketTemplateConfig?.name || {}) },
     ticketId: { ...DEFAULT_CONFIG.ticketId, ...(settings.ticketTemplateConfig?.ticketId || {}) },
     unit: { ...DEFAULT_CONFIG.unit, ...(settings.ticketTemplateConfig?.unit || {}) },
+    photo: { ...DEFAULT_CONFIG.photo, ...(settings.ticketTemplateConfig?.photo || {}) },
   };
+
+  const hasValidPhoto = Boolean(candidate.photoUrl) && !photoFailed;
+  const resolvedPhotoUrl = hasValidPhoto ? resolveImageUrl(candidate.photoUrl) : '';
+  const isExternalPhoto = /^https?:\/\//i.test(resolvedPhotoUrl);
 
   // Fallback when no custom template has been uploaded by the Admin yet
   if (!settings.ticketTemplateUrl) {
@@ -66,31 +91,52 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
         </div>
 
         <div className="flex items-center justify-between gap-4">
-          <div className="space-y-2 min-w-0 flex-1">
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                Name
-              </span>
-              <p className="text-lg font-extrabold text-gray-900 truncate">{candidate.name}</p>
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                Ticket Number
-              </span>
-              <p className="text-sm font-mono font-bold text-emerald-800">{candidate.ticketId}</p>
-            </div>
-            <div>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                SECTOR
-              </span>
-              <p className="text-sm font-semibold text-gray-700">{candidate.unit}</p>
+          <div className="flex items-center space-x-3.5 min-w-0 flex-1">
+            {cfg.photo.enabled !== false && (
+              <div
+                style={{ borderRadius: getPhotoBorderRadius(cfg.photo.shape) }}
+                className="w-16 h-16 bg-emerald-50 border-2 border-emerald-200 overflow-hidden flex items-center justify-center flex-shrink-0"
+              >
+                {hasValidPhoto ? (
+                  <img
+                    src={resolvedPhotoUrl}
+                    alt={candidate.name}
+                    crossOrigin={isExternalPhoto ? 'anonymous' : undefined}
+                    onError={() => setPhotoFailed(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <User className="w-7 h-7 text-emerald-700/50" />
+                )}
+              </div>
+            )}
+
+            <div className="space-y-1.5 min-w-0 flex-1">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                  Name
+                </span>
+                <p className="text-base font-extrabold text-gray-900 truncate">{candidate.name}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                  Ticket Number
+                </span>
+                <p className="text-xs font-mono font-bold text-emerald-800">{candidate.ticketId}</p>
+              </div>
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                  SECTOR
+                </span>
+                <p className="text-xs font-semibold text-gray-700">{candidate.unit}</p>
+              </div>
             </div>
           </div>
 
           <div className="p-2 bg-white rounded-2xl border border-emerald-100 shadow-sm flex-shrink-0">
             <QRCodeSVG
               value={qrPayload}
-              size={104}
+              size={96}
               level="H"
               includeMargin={false}
               fgColor="#0F5132"
@@ -153,7 +199,7 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
         {candidate.ticketId}
       </div>
 
-      {/* 3. Unit */}
+      {/* 3. Unit / SECTOR */}
       <div
         style={{
           position: 'absolute',
@@ -192,6 +238,39 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
           className="w-full h-full"
         />
       </div>
+
+      {/* 5. Registrant Personal Photo (with object-fit: cover & graceful fallback) */}
+      {cfg.photo.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.photo.x}%`,
+            top: `${cfg.photo.y}%`,
+            transform: 'translate(-50%, -50%)',
+            width: `${cfg.photo.width}%`,
+            height: `${cfg.photo.height}%`,
+            borderRadius: getPhotoBorderRadius(cfg.photo.shape),
+            border:
+              cfg.photo.borderWidth > 0
+                ? `${cfg.photo.borderWidth}px solid ${cfg.photo.borderColor || '#FFFFFF'}`
+                : 'none',
+          }}
+          className="overflow-hidden bg-gray-100 shadow-md flex items-center justify-center"
+        >
+          {hasValidPhoto ? (
+            <img
+              src={resolvedPhotoUrl}
+              alt={candidate.name}
+              crossOrigin={isExternalPhoto ? 'anonymous' : undefined}
+              onError={() => setPhotoFailed(true)}
+              style={{ objectFit: 'cover' }}
+              className="w-full h-full block"
+            />
+          ) : (
+            <User className="w-1/2 h-1/2 text-gray-400" />
+          )}
+        </div>
+      )}
     </div>
   );
 }

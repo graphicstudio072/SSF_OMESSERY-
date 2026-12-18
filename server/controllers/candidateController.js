@@ -60,7 +60,7 @@ exports.getRoles = (req, res) => {
 // Register a candidate (Public route - supports dynamic FormConfig & Event linkage)
 exports.registerCandidate = async (req, res) => {
   try {
-    const { name, phone, unit, role, eventSlug, eventId, customFields = {} } = req.body;
+    const { name, phone, unit, role, eventSlug, eventId, photoUrl, customFields = {} } = req.body;
 
     // 1. Resolve optional Event
     let event = null;
@@ -174,6 +174,27 @@ exports.registerCandidate = async (req, res) => {
       }
     }
 
+    // 4b. Validate optional personal photo
+    let sanitizedPhotoUrl = '';
+    if (photoUrl && typeof photoUrl === 'string' && photoUrl.trim()) {
+      const trimmedPhoto = photoUrl.trim();
+      const isDataImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedPhoto);
+      const isHttpUrl = /^https?:\/\//i.test(trimmedPhoto);
+      if (!isDataImage && !isHttpUrl) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid photo format. Please upload a JPG, PNG, or WebP image.',
+        });
+      }
+      if (trimmedPhoto.length > 3 * 1024 * 1024) {
+        return res.status(400).json({
+          success: false,
+          message: 'Uploaded photo is too large. Please use a smaller image (max 2MB).',
+        });
+      }
+      sanitizedPhotoUrl = trimmedPhoto;
+    }
+
     // 5. Check duplicate registration by phone within the same event scope
     if (cleanedPhone) {
       const dupQuery = {
@@ -207,6 +228,7 @@ exports.registerCandidate = async (req, res) => {
       ticketId,
       attended: false,
       checkInTime: null,
+      photoUrl: sanitizedPhotoUrl,
       eventId: event ? event._id : null,
       eventTitle: event ? event.title : '',
       eventSlug: event ? event.slug : '',

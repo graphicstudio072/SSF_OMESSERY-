@@ -54,6 +54,10 @@ const candidateSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    photoUrl: {
+      type: String,
+      default: '',
+    },
     // Event linkage (null for main/default portal registrations)
     eventId: {
       type: mongoose.Schema.Types.ObjectId,

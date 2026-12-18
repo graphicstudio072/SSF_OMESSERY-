@@ -5,6 +5,16 @@ const DEFAULT_TICKET_TEMPLATE_CONFIG = {
   name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
   ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
   unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  photo: {
+    enabled: true,
+    x: 74,
+    y: 26,
+    width: 20,
+    height: 24,
+    shape: 'rounded',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
+  },
 };
 
 // Get public website & event settings (strips adminPin)
@@ -92,6 +102,7 @@ exports.updateSettings = async (req, res) => {
         name: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.name, ...(ticketTemplateConfig.name || {}) },
         ticketId: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.ticketId, ...(ticketTemplateConfig.ticketId || {}) },
         unit: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.unit, ...(ticketTemplateConfig.unit || {}) },
+        photo: { ...DEFAULT_TICKET_TEMPLATE_CONFIG.photo, ...(ticketTemplateConfig.photo || {}) },
       };
     }
     if (contactPhone !== undefined) setting.contactPhone = contactPhone.trim();
