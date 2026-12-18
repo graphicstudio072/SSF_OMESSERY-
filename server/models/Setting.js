@@ -139,6 +139,15 @@ const settingSchema = new mongoose.Schema(
         align: { type: String, default: 'center', enum: ['left', 'center', 'right'] },
         fontWeight: { type: String, default: '600' },
       },
+      role: {
+        enabled: { type: Boolean, default: true },
+        x: { type: Number, default: 50 },
+        y: { type: Number, default: 90 },
+        fontSize: { type: Number, default: 16 },
+        color: { type: String, default: '#0F5132' },
+        align: { type: String, default: 'center', enum: ['left', 'center', 'right'] },
+        fontWeight: { type: String, default: '700' },
+      },
     },
     adminPin: {
       type: String,

@@ -16,6 +16,7 @@ export const DEFAULT_BADGE_CONFIG = {
   name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
   unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
   sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+  role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
 };
 
 const getTransform = (align) => {
@@ -42,6 +43,7 @@ export const getCandidateBadgeFields = (candidate, settings) => {
     name: candidate?.name || '',
     unit: unitValue,
     sector: sectorValue,
+    role: candidate?.role?.trim() || 'Participant',
   };
 };
 
@@ -79,6 +81,7 @@ export default function BadgeCard({ candidate, id, fixedWidth = null }) {
     name: { ...DEFAULT_BADGE_CONFIG.name, ...(settings.badgeTemplateConfig?.name || {}) },
     unit: { ...DEFAULT_BADGE_CONFIG.unit, ...(settings.badgeTemplateConfig?.unit || {}) },
     sector: { ...DEFAULT_BADGE_CONFIG.sector, ...(settings.badgeTemplateConfig?.sector || {}) },
+    role: { ...DEFAULT_BADGE_CONFIG.role, ...(settings.badgeTemplateConfig?.role || {}) },
   };
 
   const fields = getCandidateBadgeFields(candidate, settings);
@@ -133,6 +136,9 @@ export default function BadgeCard({ candidate, id, fixedWidth = null }) {
           <p className="text-base font-extrabold text-gray-900 truncate">{fields.name}</p>
           <p className="text-xs font-bold text-emerald-800 truncate">{fields.unit}</p>
           <p className="text-[11px] font-semibold text-gray-500 truncate">{fields.sector}</p>
+          {cfg.role.enabled !== false && (
+            <p className="text-[11px] font-bold text-blue-700 truncate">{fields.role}</p>
+          )}
         </div>
       </div>
     );
@@ -239,6 +245,26 @@ export default function BadgeCard({ candidate, id, fixedWidth = null }) {
       >
         {fields.sector}
       </div>
+
+      {/* Role */}
+      {cfg.role.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.role.x}%`,
+            top: `${cfg.role.y}%`,
+            transform: getTransform(cfg.role.align),
+            fontSize: `${Math.max(8, cfg.role.fontSize * scale)}px`,
+            color: cfg.role.color,
+            fontWeight: cfg.role.fontWeight,
+            textAlign: cfg.role.align,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {fields.role}
+        </div>
+      )}
     </div>
   );
 }

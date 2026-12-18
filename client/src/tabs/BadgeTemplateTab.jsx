@@ -20,12 +20,14 @@ import {
   AlignCenter,
   AlignRight,
   RotateCcw,
+  Briefcase,
 } from 'lucide-react';
 
 const SAMPLE_BADGE = {
   name: 'Mohammed Fayis',
   unit: 'Omessery',
   sector: 'Omessery Sector',
+  role: 'President',
 };
 
 const FIELD_META = [
@@ -33,6 +35,7 @@ const FIELD_META = [
   { key: 'name', label: 'Full Name', icon: User },
   { key: 'unit', label: 'Unit', icon: Building2 },
   { key: 'sector', label: 'Sector', icon: MapPin },
+  { key: 'role', label: 'Role', icon: Briefcase },
 ];
 
 const getPhotoBorderRadius = (shape) => {
@@ -49,6 +52,7 @@ export default function BadgeTemplateTab() {
     name: { ...DEFAULT_BADGE_CONFIG.name, ...(settings.badgeTemplateConfig?.name || {}) },
     unit: { ...DEFAULT_BADGE_CONFIG.unit, ...(settings.badgeTemplateConfig?.unit || {}) },
     sector: { ...DEFAULT_BADGE_CONFIG.sector, ...(settings.badgeTemplateConfig?.sector || {}) },
+    role: { ...DEFAULT_BADGE_CONFIG.role, ...(settings.badgeTemplateConfig?.role || {}) },
   }));
 
   const [selectedField, setSelectedField] = useState('photo');
@@ -69,6 +73,7 @@ export default function BadgeTemplateTab() {
         name: { ...DEFAULT_BADGE_CONFIG.name, ...(settings.badgeTemplateConfig.name || {}) },
         unit: { ...DEFAULT_BADGE_CONFIG.unit, ...(settings.badgeTemplateConfig.unit || {}) },
         sector: { ...DEFAULT_BADGE_CONFIG.sector, ...(settings.badgeTemplateConfig.sector || {}) },
+        role: { ...DEFAULT_BADGE_CONFIG.role, ...(settings.badgeTemplateConfig.role || {}) },
       });
     }
   }, [settings.badgeTemplateConfig]);
@@ -369,9 +374,10 @@ export default function BadgeTemplateTab() {
                   </div>
                 )}
 
-                {/* Name, Unit, Sector */}
-                {['name', 'unit', 'sector'].map((key) => {
+                {/* Name, Unit, Sector, Role */}
+                {['name', 'unit', 'sector', 'role'].map((key) => {
                   const fCfg = config[key];
+                  if (key === 'role' && fCfg?.enabled === false) return null;
                   return (
                     <div
                       key={key}
@@ -562,6 +568,18 @@ export default function BadgeTemplateTab() {
               </div>
             ) : (
               <div className="space-y-4 text-xs">
+                {selectedField === 'role' && (
+                  <label className="inline-flex items-center space-x-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={config.role.enabled !== false}
+                      onChange={(e) => updateField('role', { enabled: e.target.checked })}
+                      className="accent-emerald-700 rounded"
+                    />
+                    <span className="font-semibold text-gray-700">Show Role on Badge</span>
+                  </label>
+                )}
+
                 <div>
                   <label className="block font-semibold text-gray-700 mb-1">
                     Font Size ({activeCfg.fontSize}px @ 800w)

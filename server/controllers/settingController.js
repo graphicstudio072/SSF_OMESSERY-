@@ -31,6 +31,7 @@ const DEFAULT_BADGE_TEMPLATE_CONFIG = {
   name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
   unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
   sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+  role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
 };
 
 // Get public website & event settings (strips adminPin)
@@ -132,6 +133,7 @@ exports.updateSettings = async (req, res) => {
         name: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.name, ...(badgeTemplateConfig.name || {}) },
         unit: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.unit, ...(badgeTemplateConfig.unit || {}) },
         sector: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.sector, ...(badgeTemplateConfig.sector || {}) },
+        role: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.role, ...(badgeTemplateConfig.role || {}) },
       };
     }
     if (contactPhone !== undefined) setting.contactPhone = contactPhone.trim();

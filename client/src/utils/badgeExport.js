@@ -71,6 +71,7 @@ export const renderBadgeCanvasData = async (candidate, settings, resolveImageUrl
     name: { ...DEFAULT_BADGE_CONFIG.name, ...(settings.badgeTemplateConfig?.name || {}) },
     unit: { ...DEFAULT_BADGE_CONFIG.unit, ...(settings.badgeTemplateConfig?.unit || {}) },
     sector: { ...DEFAULT_BADGE_CONFIG.sector, ...(settings.badgeTemplateConfig?.sector || {}) },
+    role: { ...DEFAULT_BADGE_CONFIG.role, ...(settings.badgeTemplateConfig?.role || {}) },
   };
 
   const fields = getCandidateBadgeFields(candidate, settings);
@@ -157,9 +158,10 @@ export const renderBadgeCanvasData = async (candidate, settings, resolveImageUrl
     }
   }
 
-  // 3. Name, Unit, Sector
-  ['name', 'unit', 'sector'].forEach((key) => {
+  // 3. Name, Unit, Sector, Role
+  ['name', 'unit', 'sector', 'role'].forEach((key) => {
     const fCfg = cfg[key];
+    if (key === 'role' && fCfg?.enabled === false) return;
     const text = fields[key];
     if (!text) return;
     ctx.save();
