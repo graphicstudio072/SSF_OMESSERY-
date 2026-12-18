@@ -29,6 +29,7 @@ import {
   ChevronRight,
   ArrowDown,
   Check,
+  Plus,
 } from 'lucide-react';
 
 const ROLES = [
@@ -66,7 +67,7 @@ export default function RegisterPage() {
   const [formDesign, setFormDesign] = useState(null);
   const [loadingForm, setLoadingForm] = useState(true);
 
-  const [registrationScope, setRegistrationScope] = useState('sector'); // 'sector' | 'division'
+  const [registrationScope, setRegistrationScope] = useState('sector');
   const [formData, setFormData] = useState({
     name: '',
     phone: '',
@@ -87,12 +88,16 @@ export default function RegisterPage() {
   const [searchError, setSearchError] = useState('');
 
   const registrationFormRef = useRef(null);
+  const ticketLookupRef = useRef(null);
 
   const scrollToRegistrationForm = () => {
     registrationFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
-  // Load sectors
+  const scrollToLookup = () => {
+    ticketLookupRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   useEffect(() => {
     const loadUnits = async () => {
       try {
@@ -112,7 +117,6 @@ export default function RegisterPage() {
     loadUnits();
   }, []);
 
-  // Load event (if ?event= or /events/:slug/register) and dynamic form config
   useEffect(() => {
     const loadFormAndEvent = async () => {
       setLoadingForm(true);
@@ -176,7 +180,6 @@ export default function RegisterPage() {
 
     const enabledFields = formFields.filter((f) => f.enabled);
 
-    // Dynamic validation
     for (const field of enabledFields) {
       if (field.id === 'name') {
         if (field.required && !formData.name.trim()) {
@@ -276,24 +279,38 @@ export default function RegisterPage() {
     }
   };
 
-  const heroTitle = activeEvent?.title || settings.eventName || 'SSF OMESSERY DIVISION SAHITYOTSAV & MEET 2026';
-  const heroSubtitle = activeEvent?.description || settings.eventTheme || 'Moral Revolution for Social Reformation';
-  const heroDate = activeEvent?.eventDate || settings.eventDate || '15 Dec 2026';
-  const heroTime = activeEvent?.eventTime || settings.eventTime || '09:00 AM - 05:00 PM';
-  const heroVenue = (activeEvent?.venue || settings.venue || 'Omessery').split(',')[0];
+  const isVisualMode = formDesign?.mode === 'visual';
+  const cardStyle = formDesign?.cardStyle || {};
+
+  const heroTitle = activeEvent?.title || settings.eventName || 'NEXUS';
+  const heroSubtitle = activeEvent?.description || settings.eventTheme || '"The Leaders Lab"';
+  const heroDate = activeEvent?.eventDate || settings.eventDate || 'Friday, 25 December 2026';
+  const heroTime = activeEvent?.eventTime || settings.eventTime || '07:00 PM - 10:00 PM';
+  const heroVenue = (activeEvent?.venue || settings.venue || 'Kaniyarkandam').split(',')[0];
+
+  const inputBaseClass = isVisualMode
+    ? 'w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm text-gray-900 focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all'
+    : 'w-full px-4 py-3 bg-white/10 border border-white/20 rounded-2xl text-sm text-white placeholder-purple-200/60 focus:bg-white/15 focus:ring-4 focus:ring-pink-500/25 focus:border-pink-400 outline-none transition-all backdrop-blur-md';
+
+  const labelBaseClass = isVisualMode
+    ? 'block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5'
+    : 'block text-xs font-bold text-purple-100 uppercase tracking-wider mb-1.5';
 
   const renderField = (field) => {
     if (!field.enabled) return null;
 
-    // Built-in Sector/Division field
     if (field.type === 'sector' || field.id === 'unit') {
       return (
         <div key={field.id} className="space-y-3">
           <div>
-            <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-              Category {field.required && <span className="text-red-500">*</span>}
+            <label className={labelBaseClass}>
+              Category {field.required && <span className="text-pink-400">*</span>}
             </label>
-            <div className="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-2xl border border-gray-200">
+            <div
+              className={`grid grid-cols-2 gap-2 p-1 rounded-2xl border ${
+                isVisualMode ? 'bg-gray-100 border-gray-200' : 'bg-white/10 border-white/20'
+              }`}
+            >
               <button
                 type="button"
                 onClick={() => {
@@ -306,8 +323,12 @@ export default function RegisterPage() {
                 }}
                 className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all touch-manipulation ${
                   registrationScope === 'sector'
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
+                    ? isVisualMode
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md shadow-pink-500/25'
+                    : isVisualMode
+                    ? 'text-gray-600 hover:text-gray-900'
+                    : 'text-purple-100/80 hover:text-white'
                 }`}
               >
                 Sector
@@ -321,8 +342,12 @@ export default function RegisterPage() {
                 }}
                 className={`py-2.5 px-3 rounded-xl text-xs font-bold transition-all touch-manipulation ${
                   registrationScope === 'division'
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-gray-600 hover:text-gray-900'
+                    ? isVisualMode
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'bg-gradient-to-r from-pink-500 to-purple-600 text-white shadow-md shadow-pink-500/25'
+                    : isVisualMode
+                    ? 'text-gray-600 hover:text-gray-900'
+                    : 'text-purple-100/80 hover:text-white'
                 }`}
               >
                 Division
@@ -332,18 +357,24 @@ export default function RegisterPage() {
 
           {registrationScope === 'sector' ? (
             <div>
-              <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-                {field.label || 'SECTOR'} {field.required && <span className="text-red-500">*</span>}
+              <label className={labelBaseClass}>
+                {field.label || 'SECTOR'} {field.required && <span className="text-pink-400">*</span>}
               </label>
               <div className="relative">
-                <Building className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Building
+                  className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                    isVisualMode ? 'text-gray-400' : 'text-pink-300'
+                  }`}
+                />
                 <select
                   name="unit"
                   required={field.required}
                   value={formData.unit}
                   onChange={handleSystemChange}
                   disabled={loadingUnits}
-                  className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all appearance-none cursor-pointer"
+                  className={`${inputBaseClass} pl-10 appearance-none cursor-pointer ${
+                    !isVisualMode ? '[&>option]:bg-[#2a0845] [&>option]:text-white' : ''
+                  }`}
                 >
                   <option value="">
                     {loadingUnits ? 'Loading sectors...' : '— Select Your SECTOR —'}
@@ -357,8 +388,14 @@ export default function RegisterPage() {
               </div>
             </div>
           ) : (
-            <div className="p-3 rounded-2xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 font-medium flex items-center space-x-2">
-              <Building className="w-4 h-4 text-emerald-700 flex-shrink-0" />
+            <div
+              className={`p-3 rounded-2xl border text-xs font-medium flex items-center space-x-2 ${
+                isVisualMode
+                  ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                  : 'bg-white/10 border-cyan-300/30 text-cyan-100'
+              }`}
+            >
+              <Building className={`w-4 h-4 flex-shrink-0 ${isVisualMode ? 'text-emerald-700' : 'text-cyan-300'}`} />
               <span>Registering directly under Division level (no specific sector required).</span>
             </div>
           )}
@@ -366,15 +403,18 @@ export default function RegisterPage() {
       );
     }
 
-    // Core Name, Phone, Role
     if (field.id === 'name') {
       return (
         <div key={field.id}>
-          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            {field.label} {field.required && <span className="text-red-500">*</span>}
+          <label className={labelBaseClass}>
+            {field.label} {field.required && <span className="text-pink-400">*</span>}
           </label>
           <div className="relative">
-            <User className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <User
+              className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                isVisualMode ? 'text-gray-400' : 'text-pink-300'
+              }`}
+            />
             <input
               type="text"
               name="name"
@@ -382,7 +422,7 @@ export default function RegisterPage() {
               value={formData.name}
               onChange={handleSystemChange}
               placeholder={field.placeholder || 'e.g. Mohammed Fayis'}
-              className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all"
+              className={`${inputBaseClass} pl-10`}
             />
           </div>
         </div>
@@ -392,11 +432,15 @@ export default function RegisterPage() {
     if (field.id === 'phone') {
       return (
         <div key={field.id}>
-          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            {field.label} {field.required && <span className="text-red-500">*</span>}
+          <label className={labelBaseClass}>
+            {field.label} {field.required && <span className="text-pink-400">*</span>}
           </label>
           <div className="relative">
-            <Phone className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Phone
+              className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                isVisualMode ? 'text-gray-400' : 'text-pink-300'
+              }`}
+            />
             <input
               type="tel"
               name="phone"
@@ -406,10 +450,10 @@ export default function RegisterPage() {
               placeholder={field.placeholder || '10-digit mobile number'}
               maxLength={10}
               inputMode="numeric"
-              className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all"
+              className={`${inputBaseClass} pl-10`}
             />
           </div>
-          <span className="text-[11px] text-gray-400 mt-1 block">
+          <span className={`text-[11px] mt-1 block ${isVisualMode ? 'text-gray-400' : 'text-purple-200/70'}`}>
             Your unique ticket ID &amp; QR code will be linked to this number.
           </span>
         </div>
@@ -420,17 +464,23 @@ export default function RegisterPage() {
       const options = field.options?.length > 0 ? field.options : ROLES;
       return (
         <div key={field.id}>
-          <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-            {field.label} {field.required && <span className="text-red-500">*</span>}
+          <label className={labelBaseClass}>
+            {field.label} {field.required && <span className="text-pink-400">*</span>}
           </label>
           <div className="relative">
-            <Briefcase className="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Briefcase
+              className={`w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none ${
+                isVisualMode ? 'text-gray-400' : 'text-pink-300'
+              }`}
+            />
             <select
               name="role"
               required={field.required}
               value={formData.role}
               onChange={handleSystemChange}
-              className="w-full pl-10 pr-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all appearance-none cursor-pointer"
+              className={`${inputBaseClass} pl-10 appearance-none cursor-pointer ${
+                !isVisualMode ? '[&>option]:bg-[#2a0845] [&>option]:text-white' : ''
+              }`}
             >
               <option value="">{field.placeholder || '— Select Your Role —'}</option>
               {options.map((r) => (
@@ -442,13 +492,12 @@ export default function RegisterPage() {
       );
     }
 
-    // Dynamic Custom Fields
     const val = customValues[field.id] ?? '';
 
     return (
       <div key={field.id}>
-        <label className="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-1.5">
-          {field.label} {field.required && <span className="text-red-500">*</span>}
+        <label className={labelBaseClass}>
+          {field.label} {field.required && <span className="text-pink-400">*</span>}
         </label>
 
         {field.type === 'textarea' ? (
@@ -458,14 +507,16 @@ export default function RegisterPage() {
             value={val}
             onChange={(e) => handleCustomChange(field.id, e.target.value)}
             placeholder={field.placeholder || ''}
-            className="w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all"
+            className={inputBaseClass}
           />
         ) : field.type === 'select' ? (
           <select
             required={field.required}
             value={val}
             onChange={(e) => handleCustomChange(field.id, e.target.value)}
-            className="w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all cursor-pointer"
+            className={`${inputBaseClass} cursor-pointer ${
+              !isVisualMode ? '[&>option]:bg-[#2a0845] [&>option]:text-white' : ''
+            }`}
           >
             <option value="">{field.placeholder || `— Select ${field.label} —`}</option>
             {(field.options || []).map((opt) => (
@@ -479,8 +530,12 @@ export default function RegisterPage() {
                 key={opt}
                 className={`inline-flex items-center space-x-2 px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                   val === opt
-                    ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                    : 'bg-gray-50/70 border-gray-200 text-gray-700 hover:bg-gray-100'
+                    ? isVisualMode
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                      : 'bg-pink-500/25 border-pink-400 text-white'
+                    : isVisualMode
+                    ? 'bg-gray-50/70 border-gray-200 text-gray-700 hover:bg-gray-100'
+                    : 'bg-white/10 border-white/20 text-purple-100 hover:bg-white/15'
                 }`}
               >
                 <input
@@ -489,7 +544,7 @@ export default function RegisterPage() {
                   value={opt}
                   checked={val === opt}
                   onChange={() => handleCustomChange(field.id, opt)}
-                  className="accent-emerald-700"
+                  className="accent-pink-500"
                 />
                 <span>{opt}</span>
               </label>
@@ -504,15 +559,19 @@ export default function RegisterPage() {
                   key={opt}
                   className={`inline-flex items-center space-x-2 px-3.5 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-all ${
                     checked
-                      ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
-                      : 'bg-gray-50/70 border-gray-200 text-gray-700 hover:bg-gray-100'
+                      ? isVisualMode
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-900'
+                        : 'bg-pink-500/25 border-pink-400 text-white'
+                      : isVisualMode
+                      ? 'bg-gray-50/70 border-gray-200 text-gray-700 hover:bg-gray-100'
+                      : 'bg-white/10 border-white/20 text-purple-100 hover:bg-white/15'
                   }`}
                 >
                   <input
                     type="checkbox"
                     checked={checked}
                     onChange={() => handleCheckboxToggle(field.id, opt)}
-                    className="accent-emerald-700 rounded"
+                    className="accent-pink-500 rounded"
                   />
                   <span>{opt}</span>
                 </label>
@@ -526,27 +585,41 @@ export default function RegisterPage() {
             value={val}
             onChange={(e) => handleCustomChange(field.id, e.target.value)}
             placeholder={field.placeholder || ''}
-            className="w-full px-4 py-3 bg-gray-50/70 border border-gray-200 rounded-2xl text-sm focus:bg-white focus:ring-4 focus:ring-emerald-100 focus:border-emerald-600 outline-none transition-all"
+            className={inputBaseClass}
           />
         )}
       </div>
     );
   };
 
-  const isVisualMode = formDesign?.mode === 'visual';
-  const cardStyle = formDesign?.cardStyle || {};
-
-  const renderTicketLookupAndGuidelines = () => (
+  const renderTicketLookupAndGuidelines = (darkTheme = false) => (
     <div className="space-y-5">
       {/* Quick Ticket Lookup */}
-      <div className="bg-white rounded-3xl p-5 shadow-soft border border-emerald-100">
+      <div
+        ref={ticketLookupRef}
+        className={`rounded-3xl p-5 scroll-mt-24 ${
+          darkTheme
+            ? 'nexus-glass-card text-white'
+            : 'bg-white shadow-soft border border-emerald-100 text-gray-900'
+        }`}
+      >
         <div className="flex items-center space-x-2.5 mb-3">
-          <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0">
+          <div
+            className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${
+              darkTheme
+                ? 'bg-cyan-400/20 text-cyan-300 border border-cyan-300/30'
+                : 'bg-emerald-100 text-emerald-800'
+            }`}
+          >
             <Search className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-bold text-gray-900 text-sm">Already Registered?</h3>
-            <p className="text-[11px] text-gray-500">Retrieve your pass anytime</p>
+            <h3 className={`font-bold text-sm ${darkTheme ? 'text-white' : 'text-gray-900'}`}>
+              Already Registered?
+            </h3>
+            <p className={`text-[11px] ${darkTheme ? 'text-purple-200/80' : 'text-gray-500'}`}>
+              Retrieve your pass anytime
+            </p>
           </div>
         </div>
 
@@ -557,35 +630,53 @@ export default function RegisterPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Enter Ticket ID (e.g. SSF-OMY-100201)"
-              className="w-full pl-3 pr-16 py-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+              className={`w-full pl-3.5 pr-16 py-3 text-xs rounded-xl outline-none transition-all ${
+                darkTheme
+                  ? 'bg-white/10 border border-white/20 text-white placeholder-purple-200/60 focus:bg-white/15 focus:border-cyan-300'
+                  : 'bg-gray-50 border border-gray-200 text-gray-900 focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600'
+              }`}
             />
             <button
               type="submit"
               disabled={searching || !searchQuery}
-              className="absolute right-1 top-1 bottom-1 px-3 bg-emerald-800 text-white rounded-lg text-xs font-semibold hover:bg-emerald-900 disabled:opacity-40 touch-manipulation"
+              className={`absolute right-1 top-1 bottom-1 px-3.5 rounded-lg text-xs font-semibold disabled:opacity-40 touch-manipulation transition-all ${
+                darkTheme
+                  ? 'bg-gradient-to-r from-pink-500 to-purple-600 text-white hover:from-pink-600 hover:to-purple-700'
+                  : 'bg-emerald-800 text-white hover:bg-emerald-900'
+              }`}
             >
               {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Find'}
             </button>
           </div>
           {searchError && (
-            <p className="text-[11px] text-red-600">{searchError}</p>
+            <p className={`text-[11px] ${darkTheme ? 'text-pink-300' : 'text-red-600'}`}>{searchError}</p>
           )}
         </form>
       </div>
 
       {/* Guidelines */}
-      <div className="bg-emerald-50/90 rounded-3xl p-5 border border-emerald-100/80">
-        <h4 className="font-bold text-emerald-900 text-xs uppercase tracking-wider mb-2.5">
+      <div
+        className={`rounded-3xl p-5 ${
+          darkTheme
+            ? 'nexus-glass-card text-purple-100'
+            : 'bg-emerald-50/90 border border-emerald-100/80 text-emerald-950/80'
+        }`}
+      >
+        <h4
+          className={`font-bold text-xs uppercase tracking-wider mb-2.5 ${
+            darkTheme ? 'text-cyan-300' : 'text-emerald-900'
+          }`}
+        >
           Important Guidelines
         </h4>
-        <ul className="space-y-2 text-xs text-emerald-950/80">
+        <ul className="space-y-2 text-xs">
           {[
             'One registration per mobile number is permitted.',
             'Download or screenshot your QR entry pass after registering.',
             'Present your pass at the entrance scanner counter for instant verification.',
           ].map((text, i) => (
             <li key={i} className="flex items-start">
-              <Check className="w-3.5 h-3.5 mr-2 text-emerald-600 flex-shrink-0 mt-0.5" />
+              <Check className={`w-3.5 h-3.5 mr-2 flex-shrink-0 mt-0.5 ${darkTheme ? 'text-pink-400' : 'text-emerald-600'}`} />
               <span>{text}</span>
             </li>
           ))}
@@ -594,50 +685,78 @@ export default function RegisterPage() {
     </div>
   );
 
-  const renderFormCardBody = () => (
+  const renderFormCardBody = (darkTheme = false) => (
     <>
-      <div className="flex items-center justify-between pb-4 border-b border-gray-100">
+      <div
+        className={`flex items-center justify-between pb-4 border-b ${
+          darkTheme ? 'border-white/15' : 'border-gray-100'
+        }`}
+      >
         <div>
-          <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
-            {activeEvent ? activeEvent.title : 'Candidate Entry'}
+          <span
+            className={`text-[10px] sm:text-[11px] font-bold uppercase tracking-widest block ${
+              darkTheme ? 'text-pink-300' : 'text-emerald-700'
+            }`}
+          >
+            {activeEvent ? activeEvent.title : "IT'S OUR LEGACY — SSF Omessery Division"}
           </span>
           <h2
             style={isVisualMode && cardStyle.labelColor ? { color: cardStyle.labelColor } : undefined}
-            className="text-lg sm:text-2xl font-bold text-gray-900"
+            className={`text-xl sm:text-2xl font-extrabold mt-0.5 ${
+              darkTheme ? 'text-white' : 'text-gray-900'
+            }`}
           >
             Delegate Registration
           </h2>
         </div>
-        <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+        <div
+          className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${
+            darkTheme
+              ? 'bg-gradient-to-br from-pink-500 to-fuchsia-600 text-white shadow-lg shadow-pink-500/40 ring-2 ring-pink-300/30'
+              : 'bg-emerald-50 text-emerald-700'
+          }`}
+        >
           <Ticket className="w-5 h-5" />
         </div>
       </div>
 
       {eventError ? (
-        <div className="mt-6 p-5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-sm flex items-start space-x-3">
-          <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
+        <div className="mt-6 p-5 bg-red-500/15 border border-red-400/30 text-red-100 rounded-2xl text-sm flex items-start space-x-3">
+          <AlertCircle className="w-5 h-5 text-red-300 mt-0.5 flex-shrink-0" />
           <div>
             <p className="font-bold">Registration Unavailable</p>
             <p className="text-xs mt-1">{eventError}</p>
           </div>
         </div>
       ) : loadingForm ? (
-        <div className="py-12 flex items-center justify-center text-xs text-gray-400 space-x-2">
-          <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
+        <div className="py-12 flex items-center justify-center text-xs text-purple-200 space-x-2">
+          <Loader2 className="w-4 h-4 animate-spin text-pink-400" />
           <span>Loading registration form...</span>
         </div>
       ) : (
         <>
           {formSuccess && (
-            <div className="mt-4 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
+            <div
+              className={`mt-4 p-3.5 rounded-2xl text-xs sm:text-sm flex items-start space-x-2 border ${
+                darkTheme
+                  ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100'
+                  : 'bg-emerald-50 border-emerald-200 text-emerald-900'
+              }`}
+            >
+              <CheckCircle2 className={`w-4 h-4 mt-0.5 flex-shrink-0 ${darkTheme ? 'text-emerald-300' : 'text-emerald-600'}`} />
               <span>{formSuccess}</span>
             </div>
           )}
 
           {formError && (
-            <div className="mt-4 p-3.5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
-              <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
+            <div
+              className={`mt-4 p-3.5 rounded-2xl text-xs sm:text-sm flex items-start space-x-2 border ${
+                darkTheme
+                  ? 'bg-red-500/20 border-red-400/40 text-red-100'
+                  : 'bg-red-50 border-red-200 text-red-900'
+              }`}
+            >
+              <AlertCircle className={`w-4 h-4 mt-0.5 flex-shrink-0 ${darkTheme ? 'text-red-300' : 'text-red-600'}`} />
               <span>{formError}</span>
             </div>
           )}
@@ -653,7 +772,11 @@ export default function RegisterPage() {
                   ? { backgroundColor: cardStyle.buttonBg, color: cardStyle.buttonText || '#FFFFFF' }
                   : undefined
               }
-              className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 touch-manipulation"
+              className={`w-full mt-2 py-3.5 px-6 rounded-2xl font-bold text-sm sm:text-base active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 touch-manipulation ${
+                darkTheme
+                  ? 'bg-gradient-to-r from-pink-500 via-fuchsia-600 to-purple-600 hover:from-pink-600 hover:to-purple-700 text-white shadow-lg shadow-pink-500/35'
+                  : 'bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white shadow-lg shadow-emerald-900/20'
+              }`}
             >
               {submitting ? (
                 <>
@@ -673,249 +796,199 @@ export default function RegisterPage() {
         </>
       )}
 
-      <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-center space-x-2 text-xs text-gray-500">
-        <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+      <div
+        className={`mt-4 pt-4 border-t flex items-center justify-center space-x-2 text-xs ${
+          darkTheme ? 'border-white/15 text-purple-200/80' : 'border-gray-100 text-gray-500'
+        }`}
+      >
+        <ShieldCheck className={`w-4 h-4 flex-shrink-0 ${darkTheme ? 'text-cyan-300' : 'text-emerald-600'}`} />
         <span>Instant QR pass generation • Free &amp; Secure Registration</span>
       </div>
     </>
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F8FAF9] text-gray-900">
-      <Header isAdmin={false} />
+    <div className={`min-h-screen flex flex-col relative overflow-x-hidden ${isVisualMode ? 'bg-[#F8FAF9] text-gray-900' : 'nexus-page-bg text-white'}`}>
+      <Header
+        isAdmin={false}
+        onJumpToRegister={scrollToRegistrationForm}
+        onJumpToLookup={scrollToLookup}
+      />
 
       {isVisualMode ? (
         <main className="flex-1">
           <VisualFormLayout
             design={formDesign}
             activeEvent={activeEvent}
-            footerSlot={renderTicketLookupAndGuidelines()}
+            footerSlot={renderTicketLookupAndGuidelines(false)}
           >
-            {renderFormCardBody()}
+            {renderFormCardBody(false)}
           </VisualFormLayout>
         </main>
       ) : (
-        <main className="flex-1 pb-12">
-        {/* Hero Section */}
-        <section className="relative overflow-hidden bg-gradient-to-b from-white via-emerald-50/40 to-transparent pt-8 pb-10 sm:pt-14 sm:pb-16 border-b border-emerald-100/60">
-          <div className="absolute inset-0 bg-[radial-gradient(#15803d_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.04] pointer-events-none"></div>
-
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
-            <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-emerald-100/80 text-emerald-900 border border-emerald-200 text-xs sm:text-sm font-semibold mb-4 shadow-sm">
-              <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse"></span>
-              <span>{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
-            </div>
-
-            <h1
-              style={{ color: settings.headingColor || '#111827' }}
-              className="text-2xl sm:text-5xl md:text-6xl font-black tracking-tight leading-[1.1] px-1"
-            >
-              {heroTitle}
-            </h1>
-
-            <p className="mt-3 text-sm sm:text-lg text-emerald-800 font-medium italic px-2">
-              {activeEvent ? heroSubtitle : `"${heroSubtitle}"`}
-            </p>
-
-            {/* 4-Block Grid (2 rows x 2 columns): Date, Time, Venue, Register Now */}
-            <div className="mt-7 grid grid-cols-2 gap-2.5 sm:gap-3.5 max-w-2xl mx-auto text-left text-xs sm:text-sm items-stretch">
-              {[
-                { icon: Calendar, label: 'Date', value: heroDate },
-                { icon: Clock, label: 'Time', value: heroTime },
-                { icon: MapPin, label: 'Venue', value: heroVenue },
-              ].map(({ icon: Icon, label, value }) => (
-                <div key={label} className="bg-white/95 backdrop-blur-sm p-3 sm:p-4 rounded-2xl border border-emerald-100 shadow-soft flex items-center space-x-2.5 sm:space-x-3 h-full min-w-0">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
-                    <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <span className="text-[10px] uppercase font-bold text-gray-400 block">{label}</span>
-                    <span className="font-semibold text-gray-800 truncate block">{value}</span>
-                  </div>
-                </div>
-              ))}
-
-              <button
-                type="button"
-                onClick={scrollToRegistrationForm}
-                className="p-3 sm:p-4 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white shadow-md shadow-emerald-900/20 flex items-center justify-between space-x-2 h-full active:scale-[0.98] transition-all touch-manipulation text-left"
-              >
-                <div className="min-w-0">
-                  <span className="text-[10px] uppercase font-bold text-emerald-200 block">
-                    Delegate Entry
-                  </span>
-                  <span className="font-extrabold text-xs sm:text-base block truncate">
-                    Register Now
-                  </span>
-                </div>
-                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
-                  <ArrowDown className="w-4 h-4 sm:w-5 sm:h-5" />
-                </div>
-              </button>
-            </div>
+        <main className="flex-1 pb-16 relative">
+          {/* Ambient Glowing Orbs & Light Waves */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <div className="absolute -top-24 left-1/2 -translate-x-1/2 w-[540px] h-[340px] rounded-full bg-cyan-400/15 blur-[110px]" />
+            <div className="absolute top-64 -left-24 w-80 h-80 rounded-full bg-purple-500/25 blur-[100px]" />
+            <div className="absolute top-[460px] -right-24 w-96 h-96 rounded-full bg-pink-500/25 blur-[120px]" />
           </div>
-        </section>
 
-        {/* Content */}
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 mt-6 space-y-6">
-          {/* Layered Accented Event Poster Card */}
-          {settings.posterUrl && !eventSlug && (
-            <div className="relative">
-              <div className="absolute -inset-1.5 sm:-inset-2 bg-gradient-to-br from-emerald-800/15 via-emerald-500/10 to-emerald-900/15 rounded-[2rem] -rotate-1 pointer-events-none"></div>
-              <div className="relative bg-white rounded-3xl p-3 sm:p-4 shadow-elevated border border-emerald-100">
-                <div className="rounded-2xl overflow-hidden bg-emerald-50/40 border border-emerald-100/70">
-                  <img
-                    src={resolveImageUrl(settings.posterUrl)}
-                    alt="Event Poster"
-                    className="w-full h-auto max-h-[560px] object-contain mx-auto block"
-                  />
-                </div>
-                <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-emerald-900/80 font-semibold">
-                  <span className="uppercase tracking-wider">Official Event Poster</span>
-                  <span className="text-emerald-700">{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
-                </div>
+          {/* Hero Section */}
+          <section className="relative pt-10 pb-8 sm:pt-16 sm:pb-12">
+            <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
+              {/* Division Heading directly on background (NO pill/tag) */}
+              <p className="text-xs sm:text-sm md:text-base font-extrabold uppercase tracking-[0.28em] text-white/95 drop-shadow-[0_2px_12px_rgba(255,255,255,0.35)] mb-2">
+                {settings.sectorName || 'SSF OMESSERY DIVISION'}
+              </p>
+
+              {/* Main Title Highlight ("NEXUS") with 3D Extrusion & Radial Backlight */}
+              <div className="relative inline-block">
+                <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/30 via-fuchsia-400/30 to-pink-500/30 blur-3xl rounded-full scale-110 pointer-events-none" />
+                <h1 className="relative text-5xl sm:text-7xl md:text-8xl font-black uppercase tracking-wider leading-none nexus-hero-3d select-none">
+                  {heroTitle}
+                </h1>
               </div>
-            </div>
-          )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Registration Form */}
-            <div
-              ref={registrationFormRef}
-              className="lg:col-span-7 bg-white rounded-3xl p-5 sm:p-8 shadow-elevated border border-emerald-100 scroll-mt-24"
-            >
-              <div className="flex items-center justify-between pb-4 border-b border-gray-100">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">
-                    {activeEvent ? activeEvent.title : 'Candidate Entry'}
+              {/* Subtitle Highlight: { "The Leaders Lab" } with glowing cyan-teal curly brackets & side accent lines */}
+              <div className="mt-5 flex items-center justify-center gap-3 sm:gap-4 px-2">
+                <span className="hidden sm:block h-px w-10 md:w-16 bg-gradient-to-r from-transparent to-cyan-300/80" />
+                <div className="inline-flex items-center space-x-2 text-base sm:text-xl md:text-2xl font-semibold">
+                  <span className="text-cyan-300 font-bold drop-shadow-[0_0_10px_rgba(103,232,249,0.75)]">
+                    &#123;
                   </span>
-                  <h2 className="text-lg sm:text-2xl font-bold text-gray-900">
-                    Delegate Registration
-                  </h2>
+                  <span className="italic bg-gradient-to-r from-amber-200 via-yellow-100 to-orange-200 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
+                    {heroSubtitle}
+                  </span>
+                  <span className="text-cyan-300 font-bold drop-shadow-[0_0_10px_rgba(103,232,249,0.75)]">
+                    &#125;
+                  </span>
                 </div>
-                <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
-                  <Ticket className="w-5 h-5" />
-                </div>
+                <span className="hidden sm:block h-px w-10 md:w-16 bg-gradient-to-l from-transparent to-cyan-300/80" />
               </div>
 
-              {eventError ? (
-                <div className="mt-6 p-5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-sm flex items-start space-x-3">
-                  <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
-                  <div>
-                    <p className="font-bold">Registration Unavailable</p>
-                    <p className="text-xs mt-1">{eventError}</p>
+              {/* Event Info Grid (2x2 Responsive Cards) */}
+              <div className="mt-8 grid grid-cols-2 gap-3 sm:gap-4 max-w-2xl mx-auto text-left text-xs sm:text-sm items-stretch">
+                {[
+                  { icon: Calendar, label: 'DATE', value: heroDate, iconColor: 'text-cyan-300' },
+                  { icon: Clock, label: 'TIME', value: heroTime, iconColor: 'text-purple-200' },
+                  { icon: MapPin, label: 'VENUE', value: heroVenue, iconColor: 'text-pink-300' },
+                ].map(({ icon: Icon, label, value, iconColor }) => (
+                  <div
+                    key={label}
+                    className="nexus-glass-card rounded-2xl p-3.5 sm:p-4 flex items-center space-x-3 h-full min-w-0 hover:bg-white/[0.13] transition-colors"
+                  >
+                    <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-xl bg-white/10 border border-white/15 flex items-center justify-center flex-shrink-0">
+                      <Icon className={`w-4 h-4 sm:w-5 sm:h-5 ${iconColor}`} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[10px] uppercase font-bold tracking-wider text-purple-200/75 block">
+                        {label}
+                      </span>
+                      <span className="font-semibold text-white truncate block mt-0.5">
+                        {value}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ) : loadingForm ? (
-                <div className="py-12 flex items-center justify-center text-xs text-gray-400 space-x-2">
-                  <Loader2 className="w-4 h-4 animate-spin text-emerald-700" />
-                  <span>Loading registration form...</span>
-                </div>
-              ) : (
-                <>
-                  {formSuccess && (
-                    <div className="mt-4 p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 flex-shrink-0" />
-                      <span>{formSuccess}</span>
-                    </div>
-                  )}
+                ))}
 
-                  {formError && (
-                    <div className="mt-4 p-3.5 bg-red-50 border border-red-200 text-red-900 rounded-2xl text-xs sm:text-sm flex items-start space-x-2">
-                      <AlertCircle className="w-4 h-4 text-red-600 mt-0.5 flex-shrink-0" />
-                      <span>{formError}</span>
-                    </div>
-                  )}
-
-                  <form onSubmit={handleRegister} className="mt-5 space-y-4 text-left">
-                    {formFields.map((field) => renderField(field))}
-
-                    <button
-                      type="submit"
-                      disabled={submitting}
-                      className="w-full mt-2 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-800 to-emerald-700 hover:from-emerald-900 hover:to-emerald-800 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/20 active:scale-[0.99] transition-all flex items-center justify-center space-x-2 disabled:opacity-50 touch-manipulation"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                          <span>Generating Entry Pass...</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>Complete Registration &amp; Get Ticket</span>
-                          <ChevronRight className="w-4 h-4" />
-                        </>
-                      )}
-                    </button>
-                  </form>
-                </>
-              )}
-
-              <div className="mt-4 pt-4 border-t border-gray-100 flex items-center justify-center space-x-2 text-xs text-gray-500">
-                <ShieldCheck className="w-4 h-4 text-emerald-600 flex-shrink-0" />
-                <span>Instant QR pass generation • Free &amp; Secure Registration</span>
+                {/* DELEGATE ENTRY Highlight Card */}
+                <button
+                  type="button"
+                  onClick={scrollToRegistrationForm}
+                  className="rounded-2xl p-3.5 sm:p-4 bg-gradient-to-r from-pink-500 via-fuchsia-600 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white border border-pink-300/40 shadow-[0_10px_30px_-4px_rgba(216,27,96,0.65)] flex items-center justify-between space-x-2 h-full active:scale-[0.98] transition-all touch-manipulation text-left"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[10px] uppercase font-bold tracking-wider text-pink-100 block">
+                      DELEGATE ENTRY
+                    </span>
+                    <span className="font-extrabold text-sm sm:text-base block truncate mt-0.5">
+                      Register Now
+                    </span>
+                  </div>
+                  <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-full bg-white/20 border border-white/30 flex items-center justify-center flex-shrink-0 shadow-inner">
+                    <ArrowDown className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
+                  </div>
+                </button>
               </div>
             </div>
+          </section>
 
-            {/* Right Column */}
-            <div className="lg:col-span-5 space-y-5">
-              {/* Quick Ticket Lookup */}
-              <div className="bg-white rounded-3xl p-5 shadow-soft border border-emerald-100">
-                <div className="flex items-center space-x-2.5 mb-3">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0">
-                    <Search className="w-4 h-4" />
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-gray-900 text-sm">Already Registered?</h3>
-                    <p className="text-[11px] text-gray-500">Retrieve your pass anytime</p>
-                  </div>
-                </div>
+          {/* Main Content Container */}
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6 relative z-10">
+            {/* Featured Poster Card */}
+            {!eventSlug && (
+              <div className="relative rounded-3xl p-3 sm:p-4 bg-gradient-to-br from-[#23063d]/95 via-[#320b57]/90 to-[#4a1060]/95 border border-white/20 shadow-[0_20px_50px_-10px_rgba(15,4,34,0.75)] overflow-hidden">
+                <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-pink-500/20 blur-2xl pointer-events-none" />
+                <div className="absolute -bottom-12 -left-12 w-44 h-44 rounded-full bg-purple-500/25 blur-2xl pointer-events-none" />
 
-                <form onSubmit={handleSearchTicket} className="space-y-2">
-                  <div className="relative">
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Enter Ticket ID (e.g. SSF-OMY-100201)"
-                      className="w-full pl-3 pr-16 py-3 text-xs bg-gray-50 border border-gray-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+                {settings.posterUrl ? (
+                  <div className="relative rounded-2xl overflow-hidden bg-black/25 border border-white/15">
+                    <img
+                      src={resolveImageUrl(settings.posterUrl)}
+                      alt="Event Poster"
+                      className="w-full h-auto max-h-[580px] object-contain mx-auto block"
                     />
-                    <button
-                      type="submit"
-                      disabled={searching || !searchQuery}
-                      className="absolute right-1 top-1 bottom-1 px-3 bg-emerald-800 text-white rounded-lg text-xs font-semibold hover:bg-emerald-900 disabled:opacity-40 touch-manipulation"
-                    >
-                      {searching ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Find'}
-                    </button>
                   </div>
-                  {searchError && (
-                    <p className="text-[11px] text-red-600">{searchError}</p>
-                  )}
-                </form>
+                ) : (
+                  /* Styled STUDENTS COUNCIL Artwork Fallback when no poster image is uploaded */
+                  <div className="relative rounded-2xl p-6 sm:p-10 bg-gradient-to-br from-[#1f0636] via-[#2f0c52] to-[#3f0e58] border border-white/15 text-center space-y-4 overflow-hidden">
+                    <div className="absolute top-4 right-4 w-24 h-24 rounded-full border border-pink-400/25 pointer-events-none" />
+                    <div className="absolute -bottom-6 -left-6 w-32 h-32 rounded-full border border-cyan-300/20 pointer-events-none" />
+
+                    <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-purple-200/90">
+                      04 December 2026 • Friday 3:00 PM • Omassery
+                    </p>
+                    <h3 className="text-3xl sm:text-5xl font-black uppercase tracking-wide text-[#ff7052] drop-shadow-[0_4px_18px_rgba(255,112,82,0.4)]">
+                      STUDENTS COUNCIL
+                    </h3>
+                    <p className="text-xs sm:text-sm font-semibold text-white/95">
+                      Talk: <span className="text-cyan-200">Muhammed Anas K.P</span>{' '}
+                      <span className="text-purple-200/80">(Secretary, SSF Kerala)</span>
+                    </p>
+                    <div className="pt-2 text-[11px] text-purple-200/75 flex flex-wrap items-center justify-center gap-3">
+                      <span>{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
+                      <span>•</span>
+                      <span>{settings.contactPhone || '+91 97400 00000'}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-purple-200/85 font-semibold relative z-10">
+                  <span className="uppercase tracking-wider">Official Event Poster</span>
+                  <span className="text-pink-300">{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
+                </div>
+              </div>
+            )}
+
+            {/* Registration & Lookup Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Deep-Violet/Magenta Delegate Registration Card */}
+              <div
+                ref={registrationFormRef}
+                className="lg:col-span-7 rounded-3xl p-5 sm:p-8 bg-gradient-to-br from-[#350b5c]/90 via-[#4a116f]/85 to-[#701667]/85 backdrop-blur-xl border border-white/20 shadow-[0_20px_50px_-12px_rgba(15,4,34,0.75)] scroll-mt-24"
+              >
+                {renderFormCardBody(true)}
               </div>
 
-              {/* Guidelines */}
-              <div className="bg-emerald-50/60 rounded-3xl p-5 border border-emerald-100/80">
-                <h4 className="font-bold text-emerald-900 text-xs uppercase tracking-wider mb-2.5">
-                  Important Guidelines
-                </h4>
-                <ul className="space-y-2 text-xs text-emerald-950/80">
-                  {[
-                    'One registration per mobile number is permitted.',
-                    'Download or screenshot your QR entry pass after registering.',
-                    'Present your pass at the entrance scanner counter for instant verification.',
-                  ].map((text, i) => (
-                    <li key={i} className="flex items-start">
-                      <Check className="w-3.5 h-3.5 mr-2 text-emerald-600 flex-shrink-0 mt-0.5" />
-                      <span>{text}</span>
-                    </li>
-                  ))}
-                </ul>
+              {/* Right Column: Ticket Lookup + Guidelines */}
+              <div className="lg:col-span-5">
+                {renderTicketLookupAndGuidelines(true)}
               </div>
             </div>
           </div>
-        </div>
-      </main>
+
+          {/* Floating Circular Pink "+" Quick-Action Button */}
+          <button
+            type="button"
+            onClick={scrollToRegistrationForm}
+            aria-label="Quick Register"
+            title="Jump to Delegate Registration"
+            className="fixed bottom-6 right-5 sm:bottom-8 sm:right-8 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-tr from-pink-500 to-fuchsia-600 hover:from-pink-600 hover:to-fuchsia-700 text-white shadow-[0_10px_28px_rgba(236,72,153,0.6)] border border-pink-300/50 flex items-center justify-center active:scale-95 transition-all touch-manipulation"
+          >
+            <Plus className="w-6 h-6" />
+          </button>
+        </main>
       )}
 
       <TicketModal
@@ -925,7 +998,7 @@ export default function RegisterPage() {
         isNewRegistration={isNewRegistration}
       />
 
-      <Footer />
+      <Footer dark={!isVisualMode} />
     </div>
   );
 }

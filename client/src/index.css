@@ -9,6 +9,41 @@
   }
 }
 
+/* Dark Purple-Magenta Full-Page Ambient Gradient */
+.nexus-page-bg {
+  background-color: #2a0845;
+  background-image:
+    radial-gradient(circle at 18% 12%, rgba(106, 17, 203, 0.55) 0%, transparent 45%),
+    radial-gradient(circle at 85% 24%, rgba(216, 27, 96, 0.42) 0%, transparent 48%),
+    radial-gradient(circle at 50% 62%, rgba(142, 36, 170, 0.38) 0%, transparent 55%),
+    radial-gradient(circle at 20% 88%, rgba(194, 24, 91, 0.45) 0%, transparent 50%),
+    linear-gradient(180deg, #2a0845 0%, #3b0d6e 28%, #6a11cb 58%, #8e24aa 78%, #c2185b 94%, #d81b60 100%);
+}
+
+/* Frosted Glassmorphism Card */
+.nexus-glass-card {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow:
+    0 12px 36px -8px rgba(15, 4, 34, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* 3D Extruded Cyan-Lavender-Pink Hero Title */
+.nexus-hero-3d {
+  background: linear-gradient(135deg, #67e8f9 0%, #e0e7ff 38%, #f0abfc 70%, #f472b6 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter:
+    drop-shadow(0 2px 0 rgba(103, 232, 249, 0.45))
+    drop-shadow(0 4px 0 rgba(106, 17, 203, 0.75))
+    drop-shadow(0 7px 0 rgba(42, 8, 69, 0.9))
+    drop-shadow(0 14px 28px rgba(216, 27, 96, 0.55));
+}
+
 /* Custom styling for Ticket print and download */
 @media print {
   body * {
@@ -44,12 +79,12 @@
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #f1f5f3;
+  background: #2a0845;
 }
 ::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
+  background: rgba(244, 114, 182, 0.45);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #94a3b8;
+  background: rgba(244, 114, 182, 0.7);
 }

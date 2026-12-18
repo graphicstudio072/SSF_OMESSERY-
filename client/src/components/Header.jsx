@@ -9,6 +9,10 @@ import {
   Check,
   Lock,
   ShieldCheck,
+  X,
+  Ticket,
+  Search,
+  Sparkles,
 } from 'lucide-react';
 
 export default function Header({
@@ -17,22 +21,31 @@ export default function Header({
   onCopyAdminLink,
   onLogout,
   copySuccess,
+  onJumpToRegister,
+  onJumpToLookup,
 }) {
   const { settings, resolveImageUrl } = useSettings();
   const [profileOpen, setProfileOpen] = useState(false);
+  const [publicMenuOpen, setPublicMenuOpen] = useState(false);
   const profileRef = useRef(null);
+  const publicMenuRef = useRef(null);
 
-  // Close profile popover on outside click or Escape key
   useEffect(() => {
-    if (!profileOpen) return;
+    if (!profileOpen && !publicMenuOpen) return;
 
     const handleClickOutside = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) {
         setProfileOpen(false);
       }
+      if (publicMenuRef.current && !publicMenuRef.current.contains(e.target)) {
+        setPublicMenuOpen(false);
+      }
     };
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setProfileOpen(false);
+      if (e.key === 'Escape') {
+        setProfileOpen(false);
+        setPublicMenuOpen(false);
+      }
     };
 
     document.addEventListener('mousedown', handleClickOutside);
@@ -41,63 +54,58 @@ export default function Header({
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [profileOpen]);
+  }, [profileOpen, publicMenuOpen]);
 
-  return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-sm transition-all">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2.5 sm:gap-3 flex-nowrap">
-          {/* Left: Hamburger (Admin only) + Logo & Branding */}
-          <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
-            {isAdmin && onToggleDrawer && (
-              <button
-                type="button"
-                onClick={onToggleDrawer}
-                aria-label="Open navigation menu"
-                className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-700 hover:text-emerald-800 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-200 transition-colors touch-manipulation flex-shrink-0"
-              >
-                <Menu className="w-5 h-5" />
-              </button>
-            )}
-
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 flex items-center justify-center text-white shadow-md shadow-emerald-900/20 ring-1 ring-emerald-600/30 overflow-hidden flex-shrink-0">
-              {settings.logoUrl ? (
-                <img
-                  src={resolveImageUrl(settings.logoUrl)}
-                  alt="SSF Logo"
-                  className="w-full h-full object-contain p-0.5"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center font-black tracking-tighter leading-none">
-                  <span className="text-[11px] text-emerald-300 font-extrabold leading-none">
-                    SSF
-                  </span>
-                  <span className="text-[7px] text-emerald-100 tracking-wider font-semibold uppercase mt-0.5">
-                    Omessery
-                  </span>
-                </div>
+  // Admin Header keeps clean white/emerald admin bar
+  if (isAdmin) {
+    return (
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-sm transition-all">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2.5 sm:gap-3 flex-nowrap">
+            <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
+              {onToggleDrawer && (
+                <button
+                  type="button"
+                  onClick={onToggleDrawer}
+                  aria-label="Open navigation menu"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-700 hover:text-emerald-800 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-200 transition-colors touch-manipulation flex-shrink-0"
+                >
+                  <Menu className="w-5 h-5" />
+                </button>
               )}
-            </div>
 
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center space-x-2 min-w-0">
-                <h1 className="text-sm sm:text-lg font-bold text-gray-900 leading-tight truncate">
-                  {settings.sectorName || 'SSF OMESSERY DIVISION'}
-                </h1>
-                {isAdmin && (
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 flex items-center justify-center text-white shadow-md shadow-emerald-900/20 ring-1 ring-emerald-600/30 overflow-hidden flex-shrink-0">
+                {settings.logoUrl ? (
+                  <img
+                    src={resolveImageUrl(settings.logoUrl)}
+                    alt="SSF Logo"
+                    className="w-full h-full object-contain p-0.5"
+                  />
+                ) : (
+                  <div className="flex flex-col items-center justify-center font-black tracking-tighter leading-none">
+                    <span className="text-[11px] text-emerald-300 font-extrabold leading-none">SSF</span>
+                    <span className="text-[7px] text-emerald-100 tracking-wider font-semibold uppercase mt-0.5">
+                      Omessery
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center space-x-2 min-w-0">
+                  <h1 className="text-sm sm:text-lg font-bold text-gray-900 leading-tight truncate">
+                    {settings.sectorName || 'SSF OMESSERY DIVISION'}
+                  </h1>
                   <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 flex-shrink-0">
                     Admin Portal
                   </span>
-                )}
+                </div>
+                <p className="text-[11px] sm:text-xs text-emerald-800/80 font-medium truncate">
+                  {settings.eventSubtitle || 'Become Life • ജീവിതമാവുക'}
+                </p>
               </div>
-              <p className="text-[11px] sm:text-xs text-emerald-800/80 font-medium truncate">
-                {settings.eventSubtitle || 'Sunni Students Federation • Registration & Check-In Portal'}
-              </p>
             </div>
-          </div>
 
-          {/* Right Action: Profile Icon Popover ONLY on Admin page, STRICTLY NOTHING admin-related on Public page */}
-          {isAdmin ? (
             <div className="relative flex-shrink-0" ref={profileRef}>
               <button
                 type="button"
@@ -114,8 +122,7 @@ export default function Header({
               </button>
 
               {profileOpen && (
-                <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-emerald-100 py-2 z-50 animate-in fade-in zoom-in-95 duration-150">
-                  {/* Admin Status Header */}
+                <div className="absolute right-0 mt-2 w-60 bg-white rounded-2xl shadow-xl border border-emerald-100 py-2 z-50">
                   <div className="px-4 py-2.5 border-b border-gray-100 flex items-center space-x-2.5">
                     <div className="w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 flex items-center justify-center flex-shrink-0">
                       <ShieldCheck className="w-4 h-4" />
@@ -126,15 +133,12 @@ export default function Header({
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="p-1.5 space-y-1">
                     {onCopyAdminLink && (
                       <button
                         type="button"
-                        onClick={() => {
-                          onCopyAdminLink();
-                        }}
-                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors touch-manipulation"
+                        onClick={onCopyAdminLink}
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold text-gray-700 hover:bg-emerald-50 hover:text-emerald-900 transition-colors"
                       >
                         <span className="flex items-center space-x-2.5">
                           {copySuccess ? (
@@ -144,11 +148,6 @@ export default function Header({
                           )}
                           <span>{copySuccess ? 'Link Copied!' : 'Copy Admin Link'}</span>
                         </span>
-                        {copySuccess && (
-                          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
-                            ✓
-                          </span>
-                        )}
                       </button>
                     )}
 
@@ -159,7 +158,7 @@ export default function Header({
                           setProfileOpen(false);
                           onLogout();
                         }}
-                        className="w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors touch-manipulation"
+                        className="w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-red-700 hover:bg-red-50 transition-colors"
                       >
                         <Lock className="w-4 h-4" />
                         <span>Lock</span>
@@ -169,19 +168,109 @@ export default function Header({
                 </div>
               )}
             </div>
-          ) : (
-            /* Public navigation helper */
-            <div className="hidden md:flex items-center space-x-4 text-xs font-medium text-gray-600">
-              <span className="inline-flex items-center text-emerald-800 bg-emerald-50/80 px-2.5 py-1 rounded-full border border-emerald-100">
-                <Calendar className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                {settings.eventDate || 'Dec 2026'}
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  // Public Translucent Dark Purple-Magenta Header (NO Admin links or clues)
+  return (
+    <header className="sticky top-0 z-40 bg-[#2a0845]/75 backdrop-blur-xl border-b border-white/15 shadow-lg shadow-black/20 transition-all">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between py-3 gap-3 flex-nowrap">
+          {/* Left: Green-Teal SSF Emblem + Title & Malayalam/English Subtitle */}
+          <div className="flex items-center space-x-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shadow-teal-500/25 ring-1 ring-white/25 overflow-hidden flex-shrink-0">
+              {settings.logoUrl ? (
+                <img
+                  src={resolveImageUrl(settings.logoUrl)}
+                  alt="SSF Emblem"
+                  className="w-full h-full object-contain p-0.5"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center font-black tracking-tighter leading-none">
+                  <span className="text-[11px] text-white font-extrabold leading-none">SSF</span>
+                  <span className="text-[6px] text-teal-100 tracking-wider font-semibold uppercase mt-0.5">
+                    Omessery
+                  </span>
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm sm:text-base font-extrabold text-white tracking-wide leading-tight truncate">
+                {settings.sectorName || 'SSF OMESSERY DIVISION'}
+              </h1>
+              <p className="text-[11px] sm:text-xs text-purple-200/90 font-medium truncate">
+                {settings.eventSubtitle || 'Become Life • ജീവിതമാവുക'}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Event Quick Pills (Desktop) + Rounded Glass Hamburger Button (Public Nav Only) */}
+          <div className="flex items-center space-x-2.5 flex-shrink-0" ref={publicMenuRef}>
+            <div className="hidden md:flex items-center space-x-2 text-xs font-medium">
+              <span className="inline-flex items-center text-cyan-100 bg-white/10 px-3 py-1.5 rounded-full border border-white/15 backdrop-blur-md">
+                <Calendar className="w-3.5 h-3.5 mr-1.5 text-cyan-300" />
+                {settings.eventDate || '25 Dec 2026'}
               </span>
-              <span className="inline-flex items-center text-gray-600 bg-gray-50 px-2.5 py-1 rounded-full border border-gray-200">
-                <MapPin className="w-3.5 h-3.5 mr-1 text-gray-400" />
+              <span className="inline-flex items-center text-pink-100 bg-white/10 px-3 py-1.5 rounded-full border border-white/15 backdrop-blur-md">
+                <MapPin className="w-3.5 h-3.5 mr-1.5 text-pink-300" />
                 {settings.venue ? settings.venue.split(',')[0] : 'Omessery'}
               </span>
             </div>
-          )}
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setPublicMenuOpen((prev) => !prev)}
+                aria-label="Open event menu"
+                aria-expanded={publicMenuOpen}
+                className="w-10 h-10 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-sm transition-all touch-manipulation"
+              >
+                {publicMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              </button>
+
+              {publicMenuOpen && (
+                <div className="absolute right-0 mt-2.5 w-56 rounded-2xl bg-[#2a0845]/95 backdrop-blur-xl border border-white/20 shadow-2xl py-2 z-50 text-white">
+                  <div className="px-4 py-2 border-b border-white/10">
+                    <p className="text-[10px] uppercase tracking-widest text-cyan-300 font-bold">
+                      Event Navigation
+                    </p>
+                  </div>
+                  <div className="p-1.5 space-y-1 text-xs font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPublicMenuOpen(false);
+                        onJumpToRegister?.();
+                      }}
+                      className="w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left transition-colors"
+                    >
+                      <Ticket className="w-4 h-4 text-pink-400" />
+                      <span>Delegate Registration</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPublicMenuOpen(false);
+                        onJumpToLookup?.();
+                      }}
+                      className="w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl hover:bg-white/10 text-left transition-colors"
+                    >
+                      <Search className="w-4 h-4 text-cyan-300" />
+                      <span>Find My Ticket</span>
+                    </button>
+                    <div className="px-3 py-2 text-[11px] text-purple-200/80 flex items-center space-x-2 border-t border-white/10 mt-1 pt-2">
+                      <Sparkles className="w-3.5 h-3.5 text-amber-300 flex-shrink-0" />
+                      <span className="truncate">{settings.venue || 'Omessery'}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </header>
