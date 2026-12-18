@@ -5,6 +5,8 @@ import { ShieldCheck, Phone, Mail } from 'lucide-react';
 export default function Footer({ dark = false }) {
   const { settings } = useSettings();
   const currentYear = new Date().getFullYear();
+  const contactEmail = (settings.contactEmail || '').trim() || 'sofputhoorsector@gmail.com';
+  const contactPhone = (settings.contactPhone || '').trim();
 
   if (dark) {
     return (
@@ -24,24 +26,22 @@ export default function Footer({ dark = false }) {
             </div>
 
             <div className="flex flex-col sm:flex-row md:justify-center items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-4">
-              {settings.contactPhone && (
+              {contactPhone && (
                 <a
-                  href={`tel:${settings.contactPhone}`}
+                  href={`tel:${contactPhone}`}
                   className="flex items-center hover:text-cyan-300 transition-colors"
                 >
                   <Phone className="w-3.5 h-3.5 mr-1.5 text-pink-400" />
-                  <span>{settings.contactPhone}</span>
+                  <span>{contactPhone}</span>
                 </a>
               )}
-              {settings.contactEmail && (
-                <a
-                  href={`mailto:${settings.contactEmail}`}
-                  className="flex items-center hover:text-cyan-300 transition-colors"
-                >
-                  <Mail className="w-3.5 h-3.5 mr-1.5 text-cyan-300" />
-                  <span>{settings.contactEmail}</span>
-                </a>
-              )}
+              <a
+                href={`mailto:${contactEmail}`}
+                className="flex items-center hover:text-cyan-300 transition-colors"
+              >
+                <Mail className="w-3.5 h-3.5 mr-1.5 text-cyan-300" />
+                <span>{contactEmail}</span>
+              </a>
             </div>
 
             <div className="md:text-right text-purple-200/70">
@@ -74,24 +74,22 @@ export default function Footer({ dark = false }) {
           </div>
 
           <div className="flex flex-col sm:flex-row md:justify-center items-start sm:items-center space-y-2 sm:space-y-0 sm:space-x-4 text-gray-600">
-            {settings.contactPhone && (
+            {contactPhone && (
               <a
-                href={`tel:${settings.contactPhone}`}
+                href={`tel:${contactPhone}`}
                 className="flex items-center hover:text-emerald-700 transition-colors"
               >
                 <Phone className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                <span>{settings.contactPhone}</span>
+                <span>{contactPhone}</span>
               </a>
             )}
-            {settings.contactEmail && (
-              <a
-                href={`mailto:${settings.contactEmail}`}
-                className="flex items-center hover:text-emerald-700 transition-colors"
-              >
-                <Mail className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                <span>{settings.contactEmail}</span>
-              </a>
-            )}
+            <a
+              href={`mailto:${contactEmail}`}
+              className="flex items-center hover:text-emerald-700 transition-colors"
+            >
+              <Mail className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+              <span>{contactEmail}</span>
+            </a>
           </div>
 
           <div className="md:text-right text-gray-500">

@@ -50,7 +50,7 @@ export const defaultSettings = {
     role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
   },
   contactPhone: '+91 97400 00000',
-  contactEmail: 'ssfomesserydivision@gmail.com',
+  contactEmail: 'sofputhoorsector@gmail.com',
 };
 
 export const SettingsProvider = ({ children }) => {

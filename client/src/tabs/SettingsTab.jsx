@@ -77,14 +77,33 @@ export default function SettingsTab() {
 
   const handleSaveSettings = async (e) => {
     e.preventDefault();
-    setSavingSettings(true);
     setSettingsNotice({ type: '', text: '' });
 
+    const trimmedEmail = (formData.contactEmail || '').trim();
+    const finalEmail = trimmedEmail || 'sofputhoorsector@gmail.com';
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(finalEmail)) {
+      setSettingsNotice({ type: 'error', text: 'Please enter a valid Contact Email address.' });
+      return;
+    }
+
+    const trimmedPhone = (formData.contactPhone || '').trim();
+    if (trimmedPhone && trimmedPhone.replace(/\D/g, '').length < 7) {
+      setSettingsNotice({ type: 'error', text: 'Please enter a valid Contact Mobile Number.' });
+      return;
+    }
+
+    setSavingSettings(true);
+
     try {
-      const res = await apiUpdateSettings(formData);
+      const payload = {
+        ...formData,
+        contactEmail: finalEmail,
+        contactPhone: trimmedPhone,
+      };
+      const res = await apiUpdateSettings(payload);
       if (res.success) {
         setSettingsNotice({ type: 'success', text: 'Event & site settings saved successfully!' });
-        refreshSettings();
+        await refreshSettings();
       } else {
         setSettingsNotice({ type: 'error', text: res.message || 'Failed to save settings' });
       }
@@ -495,6 +514,32 @@ export default function SettingsTab() {
               value={formData.venue}
               onChange={handleChange}
               placeholder="e.g. Town Hall, Puthur, Dakshina Kannada"
+              className="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+            />
+          </div>
+
+          {/* Contact Email */}
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Contact Email</label>
+            <input
+              type="email"
+              name="contactEmail"
+              value={formData.contactEmail}
+              onChange={handleChange}
+              placeholder="sofputhoorsector@gmail.com"
+              className="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+            />
+          </div>
+
+          {/* Contact Mobile Number */}
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Contact Mobile Number</label>
+            <input
+              type="tel"
+              name="contactPhone"
+              value={formData.contactPhone}
+              onChange={handleChange}
+              placeholder="e.g. +91 97400 00000"
               className="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
             />
           </div>
