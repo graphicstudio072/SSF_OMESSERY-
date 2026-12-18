@@ -4,6 +4,7 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import TicketModal from '../components/TicketModal';
 import VisualFormLayout from '../components/VisualFormLayout';
+import PhotoCropModal from '../components/PhotoCropModal';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiGetUnits,
@@ -12,7 +13,6 @@ import {
   apiRegisterCandidate,
   apiGetCandidateByTicket,
 } from '../utils/api';
-import { compressImageToDataUrl } from '../utils/ticketDownload';
 import {
   User,
   Phone,
@@ -81,6 +81,7 @@ export default function RegisterPage() {
   const [customValues, setCustomValues] = useState({});
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoProcessing, setPhotoProcessing] = useState(false);
+  const [pendingCropSrc, setPendingCropSrc] = useState('');
   const photoInputRef = useRef(null);
 
   const [submitting, setSubmitting] = useState(false);
@@ -180,21 +181,33 @@ export default function RegisterPage() {
     setFormError('');
   };
 
-  const handlePhotoChange = async (e) => {
+  const handlePhotoChange = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
 
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (!allowedTypes.includes(file.type.toLowerCase())) {
+      setFormError('Only JPG, JPEG, PNG, and WebP images are allowed.');
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setFormError('Image file is too large. Please select a photo under 10MB.');
+      return;
+    }
+
     setFormError('');
     setPhotoProcessing(true);
-    try {
-      const compressedDataUrl = await compressImageToDataUrl(file, 480, 0.82);
-      setPhotoUrl(compressedDataUrl);
-    } catch (err) {
-      setFormError(err.message || 'Could not process selected photo.');
-    } finally {
+    const reader = new FileReader();
+    reader.onload = () => {
+      setPendingCropSrc(String(reader.result || ''));
       setPhotoProcessing(false);
-    }
+    };
+    reader.onerror = () => {
+      setFormError('Failed to read selected photo.');
+      setPhotoProcessing(false);
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleRegister = async (e) => {
@@ -1118,6 +1131,20 @@ export default function RegisterPage() {
         isOpen={!!ticketModalData}
         onClose={() => setTicketModalData(null)}
         isNewRegistration={isNewRegistration}
+      />
+
+      <PhotoCropModal
+        isOpen={!!pendingCropSrc}
+        imageSrc={pendingCropSrc}
+        onCancel={() => setPendingCropSrc('')}
+        onRetake={() => {
+          setPendingCropSrc('');
+          photoInputRef.current?.click();
+        }}
+        onApply={(croppedDataUrl) => {
+          setPhotoUrl(croppedDataUrl);
+          setPendingCropSrc('');
+        }}
       />
 
       <Footer dark={!isVisualMode} />
