@@ -54,17 +54,30 @@ export const defaultSettings = {
 };
 
 export const SettingsProvider = ({ children }) => {
-  const [settings, setSettings] = useState(defaultSettings);
+  const [settings, setSettings] = useState({});
   const [loading, setLoading] = useState(true);
+  const [isDBConnected, setIsDBConnected] = useState(false);
+  const [error, setError] = useState(null);
 
   const fetchSettings = async () => {
+    setLoading(true);
+    setError(null);
     try {
       const res = await apiGetSettings();
       if (res.success && res.settings) {
-        setSettings({ ...defaultSettings, ...res.settings });
+        const merged = { ...defaultSettings, ...res.settings };
+        setSettings(merged);
+        setIsDBConnected(true);
+        if (typeof document !== 'undefined' && merged.sectorName) {
+          document.title = `${merged.sectorName} | ${merged.eventName || 'Registration Portal'}`;
+        }
+      } else {
+        setIsDBConnected(false);
+        setError('Unable to load portal settings from database.');
       }
     } catch (err) {
-      console.warn('Using default settings (backend may be loading):', err.message);
+      setIsDBConnected(false);
+      setError(err.message || 'Unable to connect to the server.');
     } finally {
       setLoading(false);
     }
@@ -79,7 +92,11 @@ export const SettingsProvider = ({ children }) => {
       value={{
         settings,
         loading,
+        isLoading: loading,
+        isDBConnected,
+        error,
         refreshSettings: fetchSettings,
+        retryFetch: fetchSettings,
         resolveImageUrl,
       }}
     >

@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
-  const { settings, resolveImageUrl } = useSettings();
+  const { settings, isLoading: settingsLoading, resolveImageUrl } = useSettings();
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [activeTab, setActiveTab] = useState('units');
@@ -91,6 +91,18 @@ export default function AdminDashboardPage() {
     setDrawerOpen(false);
     setIsAuthenticated(false);
   };
+
+  // Minimal unobtrusive spinner while checking session or loading initial DB settings
+  if (checkingAuth || settingsLoading) {
+    return (
+      <div className="min-h-screen bg-[#F8FAF9] flex items-center justify-center">
+        <div
+          aria-label="Loading"
+          className="w-8 h-8 rounded-full border-2 border-emerald-200 border-t-emerald-800 animate-spin"
+        />
+      </div>
+    );
+  }
 
   // If not authenticated, render PIN lock modal
   if (!isAuthenticated && !checkingAuth) {

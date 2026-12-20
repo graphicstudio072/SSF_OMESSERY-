@@ -57,7 +57,14 @@ const FALLBACK_FIELDS = [
 ];
 
 export default function RegisterPage() {
-  const { settings, resolveImageUrl } = useSettings();
+  const {
+    settings,
+    isLoading: settingsLoading,
+    isDBConnected,
+    error: settingsError,
+    retryFetch,
+    resolveImageUrl,
+  } = useSettings();
   const { slug: paramSlug } = useParams();
   const [searchParams] = useSearchParams();
   const eventSlug = paramSlug || searchParams.get('event') || '';
@@ -320,6 +327,39 @@ export default function RegisterPage() {
 
   const isVisualMode = formDesign?.mode === 'visual';
   const cardStyle = formDesign?.cardStyle || {};
+
+  // Gate rendering until MongoDB settings & form data have resolved (no default headings/taglines during cold start)
+  if (settingsLoading || loadingForm) {
+    return (
+      <div className="min-h-screen nexus-page-bg flex items-center justify-center">
+        <div
+          aria-label="Loading"
+          className="w-8 h-8 rounded-full border-2 border-white/20 border-t-pink-400 animate-spin"
+        />
+      </div>
+    );
+  }
+
+  if (!isDBConnected) {
+    return (
+      <div className="min-h-screen nexus-page-bg flex items-center justify-center p-4">
+        <div className="nexus-glass-card rounded-3xl p-6 max-w-sm w-full text-center space-y-4">
+          <AlertCircle className="w-8 h-8 text-pink-300 mx-auto" />
+          <p className="text-xs text-purple-100/90">
+            {settingsError || 'Connection timed out while connecting to the database.'}
+          </p>
+          <button
+            type="button"
+            onClick={retryFetch}
+            className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-purple-600 text-white text-xs font-bold shadow-md hover:from-pink-600 hover:to-purple-700 transition-all"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Retry</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const heroTitle = activeEvent?.title || settings.eventName || 'NEXUS';
   const heroSubtitle = activeEvent?.description || settings.eventTheme || '"The Leaders Lab"';
