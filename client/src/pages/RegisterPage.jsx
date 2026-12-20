@@ -1013,10 +1013,10 @@ export default function RegisterPage() {
           {/* Hero Section */}
           <section className="relative pt-10 pb-8 sm:pt-16 sm:pb-12">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
-              {/* Division Heading directly on background (split SSF + remainder fonts) */}
-              <p className="text-xs sm:text-sm md:text-base font-extrabold uppercase tracking-[0.28em] text-white/95 drop-shadow-[0_2px_12px_rgba(255,255,255,0.35)] mb-2">
-                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
-              </p>
+              {/* Division Heading directly on background (PNG Logo or fallback text) */}
+              <div className="text-xs sm:text-sm md:text-base font-extrabold uppercase tracking-[0.28em] text-white/95 drop-shadow-[0_2px_12px_rgba(255,255,255,0.35)] mb-2 flex justify-center">
+                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="hero" />
+              </div>
 
               {/* Main Title Highlight: Semantic Hero Heading PNG or 3D NEXUS Fallback */}
               {settings.heroHeadingImageUrl && !activeEvent?.title ? (

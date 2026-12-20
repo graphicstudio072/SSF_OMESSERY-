@@ -1,12 +1,4 @@
-const path = require('path');
 const Setting = require('../models/Setting');
-
-const FONT_MIME_BY_EXT = {
-  '.woff2': 'font/woff2',
-  '.woff': 'font/woff',
-  '.ttf': 'font/ttf',
-  '.otf': 'font/otf',
-};
 
 const DEFAULT_TICKET_TEMPLATE_CONFIG = {
   qr: { x: 74, y: 58, size: 22 },
@@ -74,12 +66,8 @@ exports.getSettings = async (req, res) => {
       headingColor: setting.headingColor || '#111827',
       heroHeadingImageUrl: setting.heroHeadingImageUrl || '',
       heroHeadingConfig: setting.heroHeadingConfig || DEFAULT_HERO_HEADING_CONFIG,
-      ssfFontUrl: setting.ssfFontUrl || '',
-      ssfFontName: setting.ssfFontName || '',
-      ssfFontVersion: setting.ssfFontVersion || 0,
-      divisionFontUrl: setting.divisionFontUrl || '',
-      divisionFontName: setting.divisionFontName || '',
-      divisionFontVersion: setting.divisionFontVersion || 0,
+      divisionTitleImageUrl: setting.divisionTitleImageUrl || '',
+      divisionTitleScale: setting.divisionTitleScale || 100,
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
       badgeTemplateUrl: setting.badgeTemplateUrl || '',
@@ -122,12 +110,8 @@ exports.updateSettings = async (req, res) => {
       headingColor,
       heroHeadingImageUrl,
       heroHeadingConfig,
-      ssfFontUrl,
-      ssfFontName,
-      ssfFontVersion,
-      divisionFontUrl,
-      divisionFontName,
-      divisionFontVersion,
+      divisionTitleImageUrl,
+      divisionTitleScale,
       ticketTemplateUrl,
       ticketTemplateConfig,
       badgeTemplateUrl,
@@ -154,12 +138,12 @@ exports.updateSettings = async (req, res) => {
         ...heroHeadingConfig,
       };
     }
-    if (ssfFontUrl !== undefined) setting.ssfFontUrl = ssfFontUrl.trim();
-    if (ssfFontName !== undefined) setting.ssfFontName = ssfFontName.trim();
-    if (ssfFontVersion !== undefined) setting.ssfFontVersion = Number(ssfFontVersion) || 0;
-    if (divisionFontUrl !== undefined) setting.divisionFontUrl = divisionFontUrl.trim();
-    if (divisionFontName !== undefined) setting.divisionFontName = divisionFontName.trim();
-    if (divisionFontVersion !== undefined) setting.divisionFontVersion = Number(divisionFontVersion) || 0;
+    if (divisionTitleImageUrl !== undefined) {
+      setting.divisionTitleImageUrl = divisionTitleImageUrl.trim();
+    }
+    if (divisionTitleScale !== undefined) {
+      setting.divisionTitleScale = Math.min(160, Math.max(50, Number(divisionTitleScale) || 100));
+    }
     if (ticketTemplateUrl !== undefined) setting.ticketTemplateUrl = ticketTemplateUrl.trim();
     if (ticketTemplateConfig !== undefined) {
       setting.ticketTemplateConfig = {
@@ -346,69 +330,30 @@ exports.uploadHeroHeading = async (req, res) => {
   }
 };
 
-// Upload SSF Prefix Font (.woff2, .woff, .ttf, .otf)
-exports.uploadSsfFont = async (req, res) => {
+// Upload Division Title PNG Logo (Admin protected - stored persistently in MongoDB)
+exports.uploadDivisionTitle = async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ success: false, message: 'No font file uploaded.' });
+      return res.status(400).json({ success: false, message: 'No division title PNG uploaded.' });
     }
-    const ext = path.extname(req.file.originalname || '').toLowerCase();
-    const mime = FONT_MIME_BY_EXT[ext] || req.file.mimetype || 'font/ttf';
-    const dataUri = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
+
+    const base64 = req.file.buffer.toString('base64');
+    const fileUrl = `data:${req.file.mimetype};base64,${base64}`;
 
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
-    const version = Date.now();
-    setting.ssfFontUrl = dataUri;
-    setting.ssfFontName = req.file.originalname || `custom-ssf${ext}`;
-    setting.ssfFontVersion = version;
+    setting.divisionTitleImageUrl = fileUrl;
     await setting.save();
 
     return res.status(200).json({
       success: true,
-      message: 'SSF prefix font uploaded and saved!',
-      ssfFontUrl: dataUri,
-      ssfFontName: setting.ssfFontName,
-      ssfFontVersion: version,
+      message: 'Division Title PNG uploaded and applied across the website!',
+      divisionTitleImageUrl: fileUrl,
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
-      message: 'Failed to upload SSF font',
-      error: error.message,
-    });
-  }
-};
-
-// Upload Division Name Font (.woff2, .woff, .ttf, .otf)
-exports.uploadDivisionFont = async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ success: false, message: 'No font file uploaded.' });
-    }
-    const ext = path.extname(req.file.originalname || '').toLowerCase();
-    const mime = FONT_MIME_BY_EXT[ext] || req.file.mimetype || 'font/ttf';
-    const dataUri = `data:${mime};base64,${req.file.buffer.toString('base64')}`;
-
-    let setting = await Setting.findOne();
-    if (!setting) setting = new Setting();
-    const version = Date.now();
-    setting.divisionFontUrl = dataUri;
-    setting.divisionFontName = req.file.originalname || `custom-division${ext}`;
-    setting.divisionFontVersion = version;
-    await setting.save();
-
-    return res.status(200).json({
-      success: true,
-      message: 'Division Name font uploaded and saved!',
-      divisionFontUrl: dataUri,
-      divisionFontName: setting.divisionFontName,
-      divisionFontVersion: version,
-    });
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to upload Division Name font',
+      message: 'Failed to upload Division Title PNG',
       error: error.message,
     });
   }

@@ -22,12 +22,8 @@ export const defaultSettings = {
     align: 'center',
     blendMode: 'light-glow',
   },
-  ssfFontUrl: '',
-  ssfFontName: '',
-  ssfFontVersion: 0,
-  divisionFontUrl: '',
-  divisionFontName: '',
-  divisionFontVersion: 0,
+  divisionTitleImageUrl: '',
+  divisionTitleScale: 100,
   ticketTemplateUrl: '',
   ticketTemplateConfig: {
     qr: { x: 74, y: 58, size: 22 },
@@ -71,12 +67,6 @@ export const SettingsProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [isDBConnected, setIsDBConnected] = useState(false);
   const [error, setError] = useState(null);
-  const [fontState, setFontState] = useState({
-    ssfFamily: '',
-    divisionFamily: '',
-    ssfError: '',
-    divisionError: '',
-  });
 
   const fetchSettings = async () => {
     setLoading(true);
@@ -106,118 +96,6 @@ export const SettingsProvider = ({ children }) => {
     fetchSettings();
   }, []);
 
-  // Dynamically register uploaded custom fonts via FontFace API + @font-face with unique versioned names
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    let cancelled = false;
-
-    const getFormat = (url, name = '') => {
-      const target = `${name} ${url}`.toLowerCase();
-      if (target.includes('woff2')) return 'woff2';
-      if (target.includes('woff')) return 'woff';
-      if (target.includes('otf') || target.includes('opentype')) return 'opentype';
-      return 'truetype';
-    };
-
-    const loadSingleFont = async (url, name, version, prefix) => {
-      if (!url) return { family: '', error: '' };
-      const src = resolveImageUrl(url);
-      const fmt = getFormat(src, name);
-      const ver = version || Math.abs(src.length);
-      const familyName = `${prefix}_${ver}`;
-
-      try {
-        if (typeof FontFace !== 'undefined') {
-          const face = new FontFace(familyName, `url("${src}") format('${fmt}')`, {
-            weight: '100 900',
-            style: 'normal',
-            display: 'swap',
-          });
-          const loadedFace = await face.load();
-          if (!cancelled) {
-            document.fonts.add(loadedFace);
-          }
-        }
-        return { family: familyName, src, fmt, error: '' };
-      } catch (err) {
-        console.error(`[CustomFont] Failed to load ${prefix} (${name}):`, err);
-        return {
-          family: '',
-          src,
-          fmt,
-          error: `Could not load font "${name || prefix}": ${err.message || 'Invalid font file'}`,
-        };
-      }
-    };
-
-    const applyFonts = async () => {
-      const [ssfRes, divRes] = await Promise.all([
-        loadSingleFont(
-          settings.ssfFontUrl,
-          settings.ssfFontName,
-          settings.ssfFontVersion,
-          'SSFPrefixFont'
-        ),
-        loadSingleFont(
-          settings.divisionFontUrl,
-          settings.divisionFontName,
-          settings.divisionFontVersion,
-          'SSFDivisionFont'
-        ),
-      ]);
-
-      if (cancelled) return;
-
-      // Also inject @font-face CSS rule as backup with full weight range
-      const styleId = 'ssf-custom-fonts';
-      let styleEl = document.getElementById(styleId);
-      if (!styleEl) {
-        styleEl = document.createElement('style');
-        styleEl.id = styleId;
-        document.head.appendChild(styleEl);
-      }
-
-      const rules = [];
-      if (ssfRes.family && ssfRes.src) {
-        rules.push(
-          `@font-face { font-family: '${ssfRes.family}'; src: url("${ssfRes.src}") format('${ssfRes.fmt}'); font-weight: 100 900; font-style: normal; font-display: swap; }`
-        );
-      }
-      if (divRes.family && divRes.src) {
-        rules.push(
-          `@font-face { font-family: '${divRes.family}'; src: url("${divRes.src}") format('${divRes.fmt}'); font-weight: 100 900; font-style: normal; font-display: swap; }`
-        );
-      }
-      styleEl.textContent = rules.join('\n');
-
-      if (document.fonts?.ready) {
-        await document.fonts.ready.catch(() => {});
-      }
-
-      if (!cancelled) {
-        setFontState({
-          ssfFamily: ssfRes.family,
-          divisionFamily: divRes.family,
-          ssfError: ssfRes.error,
-          divisionError: divRes.error,
-        });
-      }
-    };
-
-    applyFonts();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    settings.ssfFontUrl,
-    settings.ssfFontName,
-    settings.ssfFontVersion,
-    settings.divisionFontUrl,
-    settings.divisionFontName,
-    settings.divisionFontVersion,
-  ]);
-
   return (
     <SettingsContext.Provider
       value={{
@@ -226,7 +104,6 @@ export const SettingsProvider = ({ children }) => {
         isLoading: loading,
         isDBConnected,
         error,
-        fontState,
         refreshSettings: fetchSettings,
         retryFetch: fetchSettings,
         resolveImageUrl,

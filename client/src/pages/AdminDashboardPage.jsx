@@ -218,7 +218,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide truncate">
-                  <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
+                  <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="drawer" />
                 </p>
                 <p className="text-[10px] text-emerald-200 uppercase tracking-widest font-semibold">
                   Admin Navigation

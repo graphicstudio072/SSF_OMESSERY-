@@ -14,7 +14,6 @@ router.post('/upload-poster', authMiddleware, upload.single('poster'), settingCo
 router.post('/upload-ticket-template', authMiddleware, upload.single('template'), settingController.uploadTicketTemplate);
 router.post('/upload-badge-template', authMiddleware, upload.single('template'), settingController.uploadBadgeTemplate);
 router.post('/upload-hero-heading', authMiddleware, upload.single('heroHeading'), settingController.uploadHeroHeading);
-router.post('/upload-ssf-font', authMiddleware, upload.fontUpload.single('font'), settingController.uploadSsfFont);
-router.post('/upload-division-font', authMiddleware, upload.fontUpload.single('font'), settingController.uploadDivisionFont);
+router.post('/upload-division-title', authMiddleware, upload.single('divisionTitle'), settingController.uploadDivisionTitle);
 
 module.exports = router;

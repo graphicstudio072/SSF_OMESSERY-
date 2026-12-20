@@ -95,7 +95,7 @@ export default function Header({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center space-x-2 min-w-0">
                   <h1 className="text-sm sm:text-lg font-bold text-gray-900 leading-tight truncate">
-                    <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
+                    <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="header" />
                   </h1>
                   <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 flex-shrink-0">
                     Admin Portal
@@ -201,7 +201,7 @@ export default function Header({
 
             <div className="min-w-0 flex-1">
               <h1 className="text-sm sm:text-base font-extrabold text-white tracking-wide leading-tight truncate">
-                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
+                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="header" />
               </h1>
               <p className="text-[11px] sm:text-xs text-purple-200/90 font-medium truncate">
                 {settings.eventSubtitle || 'Become Life • ജീവിതമാവുക'}
