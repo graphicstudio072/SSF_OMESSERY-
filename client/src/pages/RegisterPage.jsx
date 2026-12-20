@@ -1017,13 +1017,54 @@ export default function RegisterPage() {
                 {settings.sectorName || 'SSF OMESSERY DIVISION'}
               </p>
 
-              {/* Main Title Highlight ("NEXUS") with 3D Extrusion & Radial Backlight */}
-              <div className="relative inline-block">
-                <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/30 via-fuchsia-400/30 to-pink-500/30 blur-3xl rounded-full scale-110 pointer-events-none" />
-                <h1 className="relative text-5xl sm:text-7xl md:text-8xl font-black uppercase tracking-wider leading-none nexus-hero-3d select-none">
-                  {heroTitle}
-                </h1>
-              </div>
+              {/* Main Title Highlight: Semantic Hero Heading PNG or 3D NEXUS Fallback */}
+              {settings.heroHeadingImageUrl && !activeEvent?.title ? (
+                (() => {
+                  const hc = settings.heroHeadingConfig || {};
+                  const alignClass =
+                    hc.align === 'left'
+                      ? 'justify-start'
+                      : hc.align === 'right'
+                      ? 'justify-end'
+                      : 'justify-center';
+                  const filterStyle =
+                    hc.blendMode === 'crisp-white'
+                      ? 'brightness(0) invert(1) drop-shadow(0 2px 14px rgba(255,255,255,0.35))'
+                      : hc.blendMode === 'light-glow'
+                      ? 'drop-shadow(0 0 18px rgba(255,255,255,0.45)) drop-shadow(0 4px 14px rgba(103,232,249,0.28))'
+                      : hc.blendMode === 'subtle-shadow'
+                      ? 'drop-shadow(0 8px 20px rgba(0,0,0,0.45))'
+                      : 'none';
+
+                  return (
+                    <h1
+                      aria-label={heroTitle}
+                      style={{
+                        paddingTop: `${hc.verticalPadding ?? 8}px`,
+                        paddingBottom: `${hc.verticalPadding ?? 8}px`,
+                      }}
+                      className={`relative flex ${alignClass} w-full`}
+                    >
+                      <img
+                        src={resolveImageUrl(settings.heroHeadingImageUrl)}
+                        alt={heroTitle}
+                        style={{
+                          maxWidth: `${hc.maxWidth ?? 85}%`,
+                          filter: filterStyle,
+                        }}
+                        className="h-auto max-h-44 sm:max-h-60 md:max-h-72 object-contain block select-none pointer-events-none"
+                      />
+                    </h1>
+                  );
+                })()
+              ) : (
+                <div className="relative inline-block">
+                  <div className="absolute inset-0 bg-gradient-to-r from-cyan-400/30 via-fuchsia-400/30 to-pink-500/30 blur-3xl rounded-full scale-110 pointer-events-none" />
+                  <h1 className="relative text-5xl sm:text-7xl md:text-8xl font-black uppercase tracking-wider leading-none nexus-hero-3d select-none">
+                    {heroTitle}
+                  </h1>
+                </div>
+              )}
 
               {/* Subtitle Highlight: { "The Leaders Lab" } with glowing cyan-teal curly brackets & side accent lines */}
               <div className="mt-5 flex items-center justify-center gap-3 sm:gap-4 px-2">

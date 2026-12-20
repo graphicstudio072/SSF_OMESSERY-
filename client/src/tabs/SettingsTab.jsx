@@ -4,6 +4,7 @@ import {
   apiUpdateSettings,
   apiUploadLogo,
   apiUploadPoster,
+  apiUploadHeroHeading,
   apiChangePin,
 } from '../utils/api';
 import {
@@ -18,7 +19,32 @@ import {
   Loader2,
   Trash2,
   Link as LinkIcon,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  RotateCcw,
+  Sparkles,
 } from 'lucide-react';
+
+const DEFAULT_HERO_HEADING_CONFIG = {
+  maxWidth: 85,
+  verticalPadding: 8,
+  align: 'center',
+  blendMode: 'light-glow',
+};
+
+const getHeroHeadingFilter = (blendMode) => {
+  switch (blendMode) {
+    case 'crisp-white':
+      return 'brightness(0) invert(1) drop-shadow(0 2px 14px rgba(255,255,255,0.35))';
+    case 'light-glow':
+      return 'drop-shadow(0 0 18px rgba(255,255,255,0.45)) drop-shadow(0 4px 14px rgba(103,232,249,0.28))';
+    case 'subtle-shadow':
+      return 'drop-shadow(0 8px 20px rgba(0,0,0,0.45))';
+    default:
+      return 'none';
+  }
+};
 
 export default function SettingsTab() {
   const { settings, refreshSettings, resolveImageUrl } = useSettings();
@@ -44,8 +70,15 @@ export default function SettingsTab() {
   // File upload state
   const logoInputRef = useRef(null);
   const posterInputRef = useRef(null);
+  const heroHeadingInputRef = useRef(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingPoster, setUploadingPoster] = useState(false);
+  const [uploadingHeroHeading, setUploadingHeroHeading] = useState(false);
+  const [savingHeroConfig, setSavingHeroConfig] = useState(false);
+  const [heroHeadingConfig, setHeroHeadingConfig] = useState({
+    ...DEFAULT_HERO_HEADING_CONFIG,
+    ...(settings.heroHeadingConfig || {}),
+  });
   const [logoUrlInput, setLogoUrlInput] = useState('');
 
   // PIN change state
@@ -67,6 +100,10 @@ export default function SettingsTab() {
       headingColor: settings.headingColor || '#111827',
       contactPhone: settings.contactPhone || '',
       contactEmail: settings.contactEmail || '',
+    });
+    setHeroHeadingConfig({
+      ...DEFAULT_HERO_HEADING_CONFIG,
+      ...(settings.heroHeadingConfig || {}),
     });
   }, [settings]);
 
@@ -210,6 +247,55 @@ export default function SettingsTab() {
       setSettingsNotice({ type: 'error', text: err.message || 'Upload error' });
     } finally {
       setUploadingPoster(false);
+    }
+  };
+
+  const handleHeroHeadingFileChange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (file.size > 5 * 1024 * 1024) {
+      setSettingsNotice({ type: 'error', text: 'Hero Heading PNG must be 5MB or smaller.' });
+      return;
+    }
+
+    setUploadingHeroHeading(true);
+    setSettingsNotice({ type: '', text: '' });
+
+    try {
+      const res = await apiUploadHeroHeading(file);
+      if (res.success) {
+        setSettingsNotice({
+          type: 'success',
+          text: 'Hero Heading PNG uploaded and applied to the hero section!',
+        });
+        await refreshSettings();
+      } else {
+        setSettingsNotice({ type: 'error', text: res.message || 'Failed to upload Hero Heading PNG' });
+      }
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Upload error' });
+    } finally {
+      setUploadingHeroHeading(false);
+    }
+  };
+
+  const handleSaveHeroHeadingConfig = async () => {
+    setSavingHeroConfig(true);
+    setSettingsNotice({ type: '', text: '' });
+    try {
+      const res = await apiUpdateSettings({ heroHeadingConfig });
+      if (res.success) {
+        setSettingsNotice({ type: 'success', text: 'Hero Heading layout settings saved!' });
+        await refreshSettings();
+      } else {
+        setSettingsNotice({ type: 'error', text: res.message || 'Failed to save heading layout' });
+      }
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Server error saving heading layout' });
+    } finally {
+      setSavingHeroConfig(false);
     }
   };
 
@@ -420,6 +506,189 @@ export default function SettingsTab() {
               <p className="text-[10px] text-gray-400">Landscape or Portrait Banner (Max 5MB, saved in MongoDB)</p>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* SECTION 1B: Hero Heading PNG Upload & Seamless Layout Controls */}
+      <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-8 h-8 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center flex-shrink-0">
+              <Sparkles className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Hero Heading PNG (Replaces NEXUS Text)</h3>
+              <p className="text-[11px] text-gray-400">
+                Upload a transparent PNG title logo to blend seamlessly on the dark purple hero background.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="file"
+              ref={heroHeadingInputRef}
+              onChange={handleHeroHeadingFileChange}
+              accept=".png,.webp,.svg,image/png,image/webp,image/svg+xml"
+              className="hidden"
+            />
+            <button
+              type="button"
+              onClick={() => heroHeadingInputRef.current?.click()}
+              disabled={uploadingHeroHeading}
+              className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+            >
+              {uploadingHeroHeading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              ) : (
+                <Upload className="w-3.5 h-3.5" />
+              )}
+              <span>{settings.heroHeadingImageUrl ? 'Replace Heading PNG' : 'Upload Hero Heading PNG'}</span>
+            </button>
+
+            {settings.heroHeadingImageUrl && (
+              <button
+                type="button"
+                onClick={() => handleRemoveAsset('heroHeadingImageUrl', 'Hero Heading PNG')}
+                className="inline-flex items-center space-x-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold transition-all"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset to Default Text</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Live Hero Background Preview */}
+        <div className="nexus-page-bg rounded-2xl p-6 text-center overflow-hidden">
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/90 mb-1">
+            {formData.sectorName || 'SSF OMESSERY DIVISION'}
+          </p>
+          <div
+            style={{
+              paddingTop: `${heroHeadingConfig.verticalPadding}px`,
+              paddingBottom: `${heroHeadingConfig.verticalPadding}px`,
+            }}
+            className={`flex ${
+              heroHeadingConfig.align === 'left'
+                ? 'justify-start'
+                : heroHeadingConfig.align === 'right'
+                ? 'justify-end'
+                : 'justify-center'
+            }`}
+          >
+            {settings.heroHeadingImageUrl ? (
+              <img
+                src={resolveImageUrl(settings.heroHeadingImageUrl)}
+                alt="Hero Heading Preview"
+                style={{
+                  maxWidth: `${heroHeadingConfig.maxWidth}%`,
+                  filter: getHeroHeadingFilter(heroHeadingConfig.blendMode),
+                }}
+                className="h-auto max-h-40 object-contain block"
+              />
+            ) : (
+              <span className="text-4xl font-black uppercase tracking-wider nexus-hero-3d">
+                {formData.eventName || 'NEXUS'}
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-amber-200 italic mt-1">
+            &#123; {formData.eventTheme || '"The Leaders Lab"'} &#125;
+          </p>
+        </div>
+
+        {/* Size, Alignment & Contrast Controls */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs pt-1">
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">
+              Max Width / Scale ({heroHeadingConfig.maxWidth}%)
+            </label>
+            <input
+              type="range"
+              min={40}
+              max={100}
+              step={1}
+              value={heroHeadingConfig.maxWidth}
+              onChange={(e) =>
+                setHeroHeadingConfig((prev) => ({ ...prev, maxWidth: Number(e.target.value) }))
+              }
+              className="w-full accent-emerald-700"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">
+              Vertical Padding ({heroHeadingConfig.verticalPadding}px)
+            </label>
+            <input
+              type="range"
+              min={0}
+              max={48}
+              step={2}
+              value={heroHeadingConfig.verticalPadding}
+              onChange={(e) =>
+                setHeroHeadingConfig((prev) => ({
+                  ...prev,
+                  verticalPadding: Number(e.target.value),
+                }))
+              }
+              className="w-full accent-emerald-700"
+            />
+          </div>
+
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Alignment</label>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { val: 'left', icon: AlignLeft, label: 'Left' },
+                { val: 'center', icon: AlignCenter, label: 'Center' },
+                { val: 'right', icon: AlignRight, label: 'Right' },
+              ].map(({ val, icon: Icon, label }) => (
+                <button
+                  key={val}
+                  type="button"
+                  onClick={() => setHeroHeadingConfig((prev) => ({ ...prev, align: val }))}
+                  className={`flex items-center justify-center space-x-1 py-2 rounded-xl border font-semibold transition-all ${
+                    heroHeadingConfig.align === val
+                      ? 'bg-emerald-50 border-emerald-500 text-emerald-800'
+                      : 'bg-gray-50 border-gray-200 text-gray-600 hover:bg-gray-100'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">Color / Contrast Mode</label>
+            <select
+              value={heroHeadingConfig.blendMode}
+              onChange={(e) =>
+                setHeroHeadingConfig((prev) => ({ ...prev, blendMode: e.target.value }))
+              }
+              className="w-full px-3 py-2 bg-gray-50 border border-gray-300 rounded-xl font-semibold text-gray-800 outline-none"
+            >
+              <option value="original">Original PNG</option>
+              <option value="light-glow">Light Glow (Dark Bg)</option>
+              <option value="crisp-white">Crisp White + Glow</option>
+              <option value="subtle-shadow">Subtle Drop Shadow</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={handleSaveHeroHeadingConfig}
+            disabled={savingHeroConfig}
+            className="inline-flex items-center space-x-1.5 px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm transition-all disabled:opacity-50"
+          >
+            {savingHeroConfig ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+            <span>Save Heading Layout</span>
+          </button>
         </div>
       </div>
 

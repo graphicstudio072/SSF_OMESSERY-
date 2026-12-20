@@ -34,6 +34,13 @@ const DEFAULT_BADGE_TEMPLATE_CONFIG = {
   role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
 };
 
+const DEFAULT_HERO_HEADING_CONFIG = {
+  maxWidth: 85,
+  verticalPadding: 8,
+  align: 'center',
+  blendMode: 'light-glow',
+};
+
 // Get public website & event settings (strips adminPin)
 exports.getSettings = async (req, res) => {
   try {
@@ -57,6 +64,8 @@ exports.getSettings = async (req, res) => {
       posterUrl: setting.posterUrl,
       theme: setting.theme || 'white-green',
       headingColor: setting.headingColor || '#111827',
+      heroHeadingImageUrl: setting.heroHeadingImageUrl || '',
+      heroHeadingConfig: setting.heroHeadingConfig || DEFAULT_HERO_HEADING_CONFIG,
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
       badgeTemplateUrl: setting.badgeTemplateUrl || '',
@@ -97,6 +106,8 @@ exports.updateSettings = async (req, res) => {
       sectorName,
       theme,
       headingColor,
+      heroHeadingImageUrl,
+      heroHeadingConfig,
       ticketTemplateUrl,
       ticketTemplateConfig,
       badgeTemplateUrl,
@@ -116,6 +127,13 @@ exports.updateSettings = async (req, res) => {
     if (sectorName !== undefined) setting.sectorName = sectorName.trim();
     if (theme !== undefined) setting.theme = theme;
     if (headingColor !== undefined) setting.headingColor = headingColor.trim() || '#111827';
+    if (heroHeadingImageUrl !== undefined) setting.heroHeadingImageUrl = heroHeadingImageUrl.trim();
+    if (heroHeadingConfig !== undefined && typeof heroHeadingConfig === 'object') {
+      setting.heroHeadingConfig = {
+        ...DEFAULT_HERO_HEADING_CONFIG,
+        ...heroHeadingConfig,
+      };
+    }
     if (ticketTemplateUrl !== undefined) setting.ticketTemplateUrl = ticketTemplateUrl.trim();
     if (ticketTemplateConfig !== undefined) {
       setting.ticketTemplateConfig = {
@@ -268,6 +286,35 @@ exports.uploadBadgeTemplate = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to upload badge template',
+      error: error.message,
+    });
+  }
+};
+
+// Upload Hero Heading PNG (Admin protected - stored persistently in MongoDB)
+exports.uploadHeroHeading = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No hero heading PNG uploaded.' });
+    }
+
+    const base64 = req.file.buffer.toString('base64');
+    const fileUrl = `data:${req.file.mimetype};base64,${base64}`;
+
+    let setting = await Setting.findOne();
+    if (!setting) setting = new Setting();
+    setting.heroHeadingImageUrl = fileUrl;
+    await setting.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Hero Heading PNG uploaded and saved persistently!',
+      heroHeadingImageUrl: fileUrl,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to upload hero heading PNG',
       error: error.message,
     });
   }

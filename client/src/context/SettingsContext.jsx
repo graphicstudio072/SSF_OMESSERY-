@@ -15,6 +15,13 @@ export const defaultSettings = {
   posterUrl: '',
   theme: 'white-green',
   headingColor: '#111827',
+  heroHeadingImageUrl: '',
+  heroHeadingConfig: {
+    maxWidth: 85,
+    verticalPadding: 8,
+    align: 'center',
+    blendMode: 'light-glow',
+  },
   ticketTemplateUrl: '',
   ticketTemplateConfig: {
     qr: { x: 74, y: 58, size: 22 },

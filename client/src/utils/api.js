@@ -73,6 +73,11 @@ export const apiUploadBadgeTemplate = (file) => {
   formData.append('template', file);
   return request('/settings/upload-badge-template', { method: 'POST', body: formData });
 };
+export const apiUploadHeroHeading = (file) => {
+  const formData = new FormData();
+  formData.append('heroHeading', file);
+  return request('/settings/upload-hero-heading', { method: 'POST', body: formData });
+};
 
 // Units
 export const apiGetUnits = () => request('/units');

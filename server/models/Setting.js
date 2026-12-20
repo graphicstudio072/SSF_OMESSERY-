@@ -55,6 +55,20 @@ const settingSchema = new mongoose.Schema(
       default: '#111827',
       trim: true,
     },
+    heroHeadingImageUrl: {
+      type: String,
+      default: '',
+    },
+    heroHeadingConfig: {
+      maxWidth: { type: Number, default: 85 },
+      verticalPadding: { type: Number, default: 8 },
+      align: { type: String, default: 'center', enum: ['left', 'center', 'right'] },
+      blendMode: {
+        type: String,
+        default: 'light-glow',
+        enum: ['original', 'crisp-white', 'light-glow', 'subtle-shadow'],
+      },
+    },
     ticketTemplateUrl: {
       type: String,
       default: '',
