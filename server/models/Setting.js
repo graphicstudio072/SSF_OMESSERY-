@@ -69,6 +69,22 @@ const settingSchema = new mongoose.Schema(
         enum: ['original', 'crisp-white', 'light-glow', 'subtle-shadow'],
       },
     },
+    ssfFontUrl: {
+      type: String,
+      default: '',
+    },
+    ssfFontName: {
+      type: String,
+      default: '',
+    },
+    divisionFontUrl: {
+      type: String,
+      default: '',
+    },
+    divisionFontName: {
+      type: String,
+      default: '',
+    },
     ticketTemplateUrl: {
       type: String,
       default: '',

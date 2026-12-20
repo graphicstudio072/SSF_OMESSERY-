@@ -1,5 +1,6 @@
 import React from 'react';
 import { useSettings } from '../context/SettingsContext';
+import DivisionTitle from './DivisionTitle';
 import { ShieldCheck, Phone, Mail } from 'lucide-react';
 
 export default function Footer({ dark = false }) {
@@ -17,7 +18,7 @@ export default function Footer({ dark = false }) {
               <div className="flex items-center space-x-2">
                 <span className="w-2.5 h-2.5 rounded-full bg-pink-500 shadow-sm shadow-pink-500/50"></span>
                 <span className="font-bold text-white text-sm tracking-wide">
-                  {settings.sectorName || 'SSF OMESSERY DIVISION'}
+                  <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
                 </span>
               </div>
               <p className="mt-1 text-purple-200/75">
@@ -65,7 +66,7 @@ export default function Footer({ dark = false }) {
             <div className="flex items-center space-x-2">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
               <span className="font-bold text-gray-900 text-sm tracking-wide">
-                {settings.sectorName || 'SSF OMESSERY DIVISION'}
+                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
               </span>
             </div>
             <p className="mt-1 text-gray-500">

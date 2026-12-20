@@ -1,10 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
+import DivisionTitle from '../components/DivisionTitle';
 import {
   apiUpdateSettings,
   apiUploadLogo,
   apiUploadPoster,
   apiUploadHeroHeading,
+  apiUploadSsfFont,
+  apiUploadDivisionFont,
   apiChangePin,
 } from '../utils/api';
 import {
@@ -24,6 +27,7 @@ import {
   AlignRight,
   RotateCcw,
   Sparkles,
+  Type,
 } from 'lucide-react';
 
 const DEFAULT_HERO_HEADING_CONFIG = {
@@ -71,10 +75,15 @@ export default function SettingsTab() {
   const logoInputRef = useRef(null);
   const posterInputRef = useRef(null);
   const heroHeadingInputRef = useRef(null);
+  const ssfFontInputRef = useRef(null);
+  const divisionFontInputRef = useRef(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingPoster, setUploadingPoster] = useState(false);
   const [uploadingHeroHeading, setUploadingHeroHeading] = useState(false);
   const [savingHeroConfig, setSavingHeroConfig] = useState(false);
+  const [stagedSsfFont, setStagedSsfFont] = useState(null);
+  const [stagedDivisionFont, setStagedDivisionFont] = useState(null);
+  const [uploadingFonts, setUploadingFonts] = useState(false);
   const [heroHeadingConfig, setHeroHeadingConfig] = useState({
     ...DEFAULT_HERO_HEADING_CONFIG,
     ...(settings.heroHeadingConfig || {}),
@@ -296,6 +305,78 @@ export default function SettingsTab() {
       setSettingsNotice({ type: 'error', text: err.message || 'Server error saving heading layout' });
     } finally {
       setSavingHeroConfig(false);
+    }
+  };
+
+  const handleStageFont = (e, target) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setSettingsNotice({ type: 'error', text: 'Font file must be 5MB or smaller.' });
+      return;
+    }
+    if (target === 'ssf') setStagedSsfFont(file);
+    else setStagedDivisionFont(file);
+  };
+
+  const handleUploadSingleFont = async (target) => {
+    const file = target === 'ssf' ? stagedSsfFont : stagedDivisionFont;
+    if (!file) return;
+    setUploadingFonts(true);
+    setSettingsNotice({ type: '', text: '' });
+    try {
+      const res =
+        target === 'ssf' ? await apiUploadSsfFont(file) : await apiUploadDivisionFont(file);
+      if (res.success) {
+        if (target === 'ssf') setStagedSsfFont(null);
+        else setStagedDivisionFont(null);
+        setSettingsNotice({ type: 'success', text: res.message || 'Font uploaded and saved!' });
+        await refreshSettings();
+      }
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Failed to upload font' });
+    } finally {
+      setUploadingFonts(false);
+    }
+  };
+
+  const handleUploadBothFonts = async () => {
+    if (!stagedSsfFont && !stagedDivisionFont) return;
+    setUploadingFonts(true);
+    setSettingsNotice({ type: '', text: '' });
+    try {
+      if (stagedSsfFont) await apiUploadSsfFont(stagedSsfFont);
+      if (stagedDivisionFont) await apiUploadDivisionFont(stagedDivisionFont);
+      setStagedSsfFont(null);
+      setStagedDivisionFont(null);
+      setSettingsNotice({ type: 'success', text: 'Custom division fonts uploaded and saved!' });
+      await refreshSettings();
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Failed to upload fonts' });
+    } finally {
+      setUploadingFonts(false);
+    }
+  };
+
+  const handleResetFont = async (target) => {
+    setSettingsNotice({ type: '', text: '' });
+    try {
+      const payload =
+        target === 'ssf'
+          ? { ssfFontUrl: '', ssfFontName: '' }
+          : target === 'division'
+          ? { divisionFontUrl: '', divisionFontName: '' }
+          : { ssfFontUrl: '', ssfFontName: '', divisionFontUrl: '', divisionFontName: '' };
+      const res = await apiUpdateSettings(payload);
+      if (res.success) {
+        if (target === 'ssf' || target === 'both') setStagedSsfFont(null);
+        if (target === 'division' || target === 'both') setStagedDivisionFont(null);
+        setSettingsNotice({ type: 'success', text: 'Font reset to default.' });
+        await refreshSettings();
+      }
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Failed to reset font' });
     }
   };
 
@@ -562,7 +643,7 @@ export default function SettingsTab() {
         {/* Live Hero Background Preview */}
         <div className="nexus-page-bg rounded-2xl p-6 text-center overflow-hidden">
           <p className="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/90 mb-1">
-            {formData.sectorName || 'SSF OMESSERY DIVISION'}
+            <DivisionTitle text={formData.sectorName || 'SSF OMESSERY DIVISION'} />
           </p>
           <div
             style={{
@@ -689,6 +770,166 @@ export default function SettingsTab() {
             {savingHeroConfig ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
             <span>Save Heading Layout</span>
           </button>
+        </div>
+      </div>
+
+      {/* SECTION 1C: Division Title Font Settings (Split "SSF" + Division Name) */}
+      <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center space-x-2.5">
+            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center flex-shrink-0">
+              <Type className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-gray-900">Division Title Font Settings</h3>
+              <p className="text-[11px] text-gray-400">
+                Upload separate custom fonts (.woff2, .woff, .ttf, .otf) for &ldquo;SSF&rdquo; and the remaining Division Name.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {(stagedSsfFont || stagedDivisionFont) && (
+              <button
+                type="button"
+                onClick={handleUploadBothFonts}
+                disabled={uploadingFonts}
+                className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
+              >
+                {uploadingFonts ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                <span>Save Both Fonts</span>
+              </button>
+            )}
+            {(settings.ssfFontUrl || settings.divisionFontUrl) && (
+              <button
+                type="button"
+                onClick={() => handleResetFont('both')}
+                className="inline-flex items-center space-x-1 px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Both</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Live Side-by-Side Split Preview */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="nexus-page-bg rounded-2xl p-4 text-center">
+            <span className="text-[10px] uppercase tracking-wider text-purple-200/75 block mb-1">
+              Dark Hero Preview
+            </span>
+            <p className="text-sm sm:text-base font-extrabold uppercase tracking-[0.22em] text-white">
+              <DivisionTitle text={formData.sectorName || 'SSF OMESSERY DIVISION'} />
+            </p>
+          </div>
+          <div className="bg-gray-50 border border-gray-200 rounded-2xl p-4 text-center">
+            <span className="text-[10px] uppercase tracking-wider text-gray-400 block mb-1">
+              Light / Header Preview
+            </span>
+            <p className="text-sm sm:text-base font-bold text-gray-900">
+              <DivisionTitle text={formData.sectorName || 'SSF OMESSERY DIVISION'} />
+            </p>
+          </div>
+        </div>
+
+        {/* Two Independent Font Upload Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          {/* Part 1: SSF Font Upload */}
+          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+            <div>
+              <h4 className="font-bold text-gray-900">1. SSF Font Upload (Prefix)</h4>
+              <p className="text-[11px] text-gray-500">
+                Active: <span className="font-mono font-semibold text-emerald-800">{settings.ssfFontName || 'Default System Font'}</span>
+              </p>
+            </div>
+            <input
+              ref={ssfFontInputRef}
+              type="file"
+              accept=".woff2,.woff,.ttf,.otf"
+              onChange={(e) => handleStageFont(e, 'ssf')}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => ssfFontInputRef.current?.click()}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-gray-100 text-gray-800 border border-gray-300 rounded-xl font-semibold"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{stagedSsfFont ? stagedSsfFont.name : 'Choose SSF Font'}</span>
+              </button>
+              {stagedSsfFont && (
+                <button
+                  type="button"
+                  onClick={() => handleUploadSingleFont('ssf')}
+                  disabled={uploadingFonts}
+                  className="inline-flex items-center space-x-1 px-3 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save SSF Font</span>
+                </button>
+              )}
+              {settings.ssfFontUrl && (
+                <button
+                  type="button"
+                  onClick={() => handleResetFont('ssf')}
+                  className="inline-flex items-center space-x-1 px-2.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-semibold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Part 2: Division Name Font Upload */}
+          <div className="p-4 rounded-2xl bg-gray-50 border border-gray-200 space-y-3">
+            <div>
+              <h4 className="font-bold text-gray-900">2. Division Name Font Upload (Remainder)</h4>
+              <p className="text-[11px] text-gray-500">
+                Active: <span className="font-mono font-semibold text-emerald-800">{settings.divisionFontName || 'Default System Font'}</span>
+              </p>
+            </div>
+            <input
+              ref={divisionFontInputRef}
+              type="file"
+              accept=".woff2,.woff,.ttf,.otf"
+              onChange={(e) => handleStageFont(e, 'division')}
+              className="hidden"
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => divisionFontInputRef.current?.click()}
+                className="inline-flex items-center space-x-1.5 px-3 py-2 bg-white hover:bg-gray-100 text-gray-800 border border-gray-300 rounded-xl font-semibold"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{stagedDivisionFont ? stagedDivisionFont.name : 'Choose Division Font'}</span>
+              </button>
+              {stagedDivisionFont && (
+                <button
+                  type="button"
+                  onClick={() => handleUploadSingleFont('division')}
+                  disabled={uploadingFonts}
+                  className="inline-flex items-center space-x-1 px-3 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold disabled:opacity-50"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  <span>Save Division Font</span>
+                </button>
+              )}
+              {settings.divisionFontUrl && (
+                <button
+                  type="button"
+                  onClick={() => handleResetFont('division')}
+                  className="inline-flex items-center space-x-1 px-2.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl font-semibold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset</span>
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 

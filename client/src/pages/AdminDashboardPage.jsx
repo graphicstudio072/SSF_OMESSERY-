@@ -11,6 +11,7 @@ import TicketTemplateTab from '../tabs/TicketTemplateTab';
 import BadgeTemplateTab from '../tabs/BadgeTemplateTab';
 import FormBuilderTab from '../tabs/FormBuilderTab';
 import EventsTab from '../tabs/EventsTab';
+import DivisionTitle from '../components/DivisionTitle';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiVerifySession,
@@ -217,7 +218,7 @@ export default function AdminDashboardPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-bold tracking-wide truncate">
-                  {settings.sectorName || 'SSF OMESSERY DIVISION'}
+                  <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
                 </p>
                 <p className="text-[10px] text-emerald-200 uppercase tracking-widest font-semibold">
                   Admin Navigation

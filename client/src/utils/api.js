@@ -78,6 +78,16 @@ export const apiUploadHeroHeading = (file) => {
   formData.append('heroHeading', file);
   return request('/settings/upload-hero-heading', { method: 'POST', body: formData });
 };
+export const apiUploadSsfFont = (file) => {
+  const formData = new FormData();
+  formData.append('font', file);
+  return request('/settings/upload-ssf-font', { method: 'POST', body: formData });
+};
+export const apiUploadDivisionFont = (file) => {
+  const formData = new FormData();
+  formData.append('font', file);
+  return request('/settings/upload-division-font', { method: 'POST', body: formData });
+};
 
 // Units
 export const apiGetUnits = () => request('/units');

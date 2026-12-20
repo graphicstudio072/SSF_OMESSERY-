@@ -22,6 +22,10 @@ export const defaultSettings = {
     align: 'center',
     blendMode: 'light-glow',
   },
+  ssfFontUrl: '',
+  ssfFontName: '',
+  divisionFontUrl: '',
+  divisionFontName: '',
   ticketTemplateUrl: '',
   ticketTemplateConfig: {
     qr: { x: 74, y: 58, size: 22 },
@@ -93,6 +97,44 @@ export const SettingsProvider = ({ children }) => {
   useEffect(() => {
     fetchSettings();
   }, []);
+
+  // Dynamically register uploaded custom fonts via @font-face
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const styleId = 'ssf-custom-fonts';
+    let styleEl = document.getElementById(styleId);
+    if (!styleEl) {
+      styleEl = document.createElement('style');
+      styleEl.id = styleId;
+      document.head.appendChild(styleEl);
+    }
+
+    const getFormat = (url, name = '') => {
+      const target = `${name} ${url}`.toLowerCase();
+      if (target.includes('woff2')) return 'woff2';
+      if (target.includes('woff')) return 'woff';
+      if (target.includes('otf') || target.includes('opentype')) return 'opentype';
+      return 'truetype';
+    };
+
+    const rules = [];
+    if (settings.ssfFontUrl) {
+      const src = resolveImageUrl(settings.ssfFontUrl);
+      const fmt = getFormat(src, settings.ssfFontName);
+      rules.push(
+        `@font-face { font-family: 'SSFPrefixCustomFont'; src: url("${src}") format('${fmt}'); font-display: swap; }`
+      );
+    }
+    if (settings.divisionFontUrl) {
+      const src = resolveImageUrl(settings.divisionFontUrl);
+      const fmt = getFormat(src, settings.divisionFontName);
+      rules.push(
+        `@font-face { font-family: 'SSFDivisionCustomFont'; src: url("${src}") format('${fmt}'); font-display: swap; }`
+      );
+    }
+
+    styleEl.textContent = rules.join('\n');
+  }, [settings.ssfFontUrl, settings.ssfFontName, settings.divisionFontUrl, settings.divisionFontName]);
 
   return (
     <SettingsContext.Provider

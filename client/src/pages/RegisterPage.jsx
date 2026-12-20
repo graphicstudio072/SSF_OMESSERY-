@@ -5,6 +5,7 @@ import Footer from '../components/Footer';
 import TicketModal from '../components/TicketModal';
 import VisualFormLayout from '../components/VisualFormLayout';
 import PhotoCropModal from '../components/PhotoCropModal';
+import DivisionTitle from '../components/DivisionTitle';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiGetUnits,
@@ -1012,9 +1013,9 @@ export default function RegisterPage() {
           {/* Hero Section */}
           <section className="relative pt-10 pb-8 sm:pt-16 sm:pb-12">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 text-center relative z-10">
-              {/* Division Heading directly on background (NO pill/tag) */}
+              {/* Division Heading directly on background (split SSF + remainder fonts) */}
               <p className="text-xs sm:text-sm md:text-base font-extrabold uppercase tracking-[0.28em] text-white/95 drop-shadow-[0_2px_12px_rgba(255,255,255,0.35)] mb-2">
-                {settings.sectorName || 'SSF OMESSERY DIVISION'}
+                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
               </p>
 
               {/* Main Title Highlight: Semantic Hero Heading PNG or 3D NEXUS Fallback */}
@@ -1172,7 +1173,9 @@ export default function RegisterPage() {
 
                 <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-purple-200/85 font-semibold relative z-10">
                   <span className="uppercase tracking-wider">Official Event Poster</span>
-                  <span className="text-pink-300">{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
+                  <span className="text-pink-300">
+                    <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
+                  </span>
                 </div>
               </div>
             )}
