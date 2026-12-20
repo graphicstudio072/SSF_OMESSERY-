@@ -51,7 +51,7 @@ const getHeroHeadingFilter = (blendMode) => {
 };
 
 export default function SettingsTab() {
-  const { settings, refreshSettings, resolveImageUrl } = useSettings();
+  const { settings, fontState, refreshSettings, resolveImageUrl } = useSettings();
 
   // Settings form state
   const [formData, setFormData] = useState({
@@ -364,10 +364,17 @@ export default function SettingsTab() {
     try {
       const payload =
         target === 'ssf'
-          ? { ssfFontUrl: '', ssfFontName: '' }
+          ? { ssfFontUrl: '', ssfFontName: '', ssfFontVersion: 0 }
           : target === 'division'
-          ? { divisionFontUrl: '', divisionFontName: '' }
-          : { ssfFontUrl: '', ssfFontName: '', divisionFontUrl: '', divisionFontName: '' };
+          ? { divisionFontUrl: '', divisionFontName: '', divisionFontVersion: 0 }
+          : {
+              ssfFontUrl: '',
+              ssfFontName: '',
+              ssfFontVersion: 0,
+              divisionFontUrl: '',
+              divisionFontName: '',
+              divisionFontVersion: 0,
+            };
       const res = await apiUpdateSettings(payload);
       if (res.success) {
         if (target === 'ssf' || target === 'both') setStagedSsfFont(null);
@@ -814,6 +821,13 @@ export default function SettingsTab() {
         </div>
 
         {/* Live Side-by-Side Split Preview */}
+        {(fontState?.ssfError || fontState?.divisionError) && (
+          <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-center space-x-2">
+            <AlertCircle className="w-4 h-4 text-red-600 flex-shrink-0" />
+            <span>{fontState.ssfError || fontState.divisionError}</span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="nexus-page-bg rounded-2xl p-4 text-center">
             <span className="text-[10px] uppercase tracking-wider text-purple-200/75 block mb-1">

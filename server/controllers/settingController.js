@@ -76,8 +76,10 @@ exports.getSettings = async (req, res) => {
       heroHeadingConfig: setting.heroHeadingConfig || DEFAULT_HERO_HEADING_CONFIG,
       ssfFontUrl: setting.ssfFontUrl || '',
       ssfFontName: setting.ssfFontName || '',
+      ssfFontVersion: setting.ssfFontVersion || 0,
       divisionFontUrl: setting.divisionFontUrl || '',
       divisionFontName: setting.divisionFontName || '',
+      divisionFontVersion: setting.divisionFontVersion || 0,
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
       badgeTemplateUrl: setting.badgeTemplateUrl || '',
@@ -122,8 +124,10 @@ exports.updateSettings = async (req, res) => {
       heroHeadingConfig,
       ssfFontUrl,
       ssfFontName,
+      ssfFontVersion,
       divisionFontUrl,
       divisionFontName,
+      divisionFontVersion,
       ticketTemplateUrl,
       ticketTemplateConfig,
       badgeTemplateUrl,
@@ -152,8 +156,10 @@ exports.updateSettings = async (req, res) => {
     }
     if (ssfFontUrl !== undefined) setting.ssfFontUrl = ssfFontUrl.trim();
     if (ssfFontName !== undefined) setting.ssfFontName = ssfFontName.trim();
+    if (ssfFontVersion !== undefined) setting.ssfFontVersion = Number(ssfFontVersion) || 0;
     if (divisionFontUrl !== undefined) setting.divisionFontUrl = divisionFontUrl.trim();
     if (divisionFontName !== undefined) setting.divisionFontName = divisionFontName.trim();
+    if (divisionFontVersion !== undefined) setting.divisionFontVersion = Number(divisionFontVersion) || 0;
     if (ticketTemplateUrl !== undefined) setting.ticketTemplateUrl = ticketTemplateUrl.trim();
     if (ticketTemplateConfig !== undefined) {
       setting.ticketTemplateConfig = {
@@ -352,8 +358,10 @@ exports.uploadSsfFont = async (req, res) => {
 
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
+    const version = Date.now();
     setting.ssfFontUrl = dataUri;
     setting.ssfFontName = req.file.originalname || `custom-ssf${ext}`;
+    setting.ssfFontVersion = version;
     await setting.save();
 
     return res.status(200).json({
@@ -361,6 +369,7 @@ exports.uploadSsfFont = async (req, res) => {
       message: 'SSF prefix font uploaded and saved!',
       ssfFontUrl: dataUri,
       ssfFontName: setting.ssfFontName,
+      ssfFontVersion: version,
     });
   } catch (error) {
     return res.status(500).json({
@@ -383,8 +392,10 @@ exports.uploadDivisionFont = async (req, res) => {
 
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
+    const version = Date.now();
     setting.divisionFontUrl = dataUri;
     setting.divisionFontName = req.file.originalname || `custom-division${ext}`;
+    setting.divisionFontVersion = version;
     await setting.save();
 
     return res.status(200).json({
@@ -392,6 +403,7 @@ exports.uploadDivisionFont = async (req, res) => {
       message: 'Division Name font uploaded and saved!',
       divisionFontUrl: dataUri,
       divisionFontName: setting.divisionFontName,
+      divisionFontVersion: version,
     });
   } catch (error) {
     return res.status(500).json({

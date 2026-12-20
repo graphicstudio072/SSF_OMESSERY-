@@ -77,6 +77,10 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    ssfFontVersion: {
+      type: Number,
+      default: 0,
+    },
     divisionFontUrl: {
       type: String,
       default: '',
@@ -84,6 +88,10 @@ const settingSchema = new mongoose.Schema(
     divisionFontName: {
       type: String,
       default: '',
+    },
+    divisionFontVersion: {
+      type: Number,
+      default: 0,
     },
     ticketTemplateUrl: {
       type: String,
