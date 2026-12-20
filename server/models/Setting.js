@@ -47,8 +47,8 @@ const settingSchema = new mongoose.Schema(
     },
     theme: {
       type: String,
-      default: 'white-green',
-      enum: ['white-green', 'emerald', 'forest', 'teal'],
+      default: 'dark',
+      enum: ['white-green', 'emerald', 'forest', 'teal', 'dark', 'purple'],
     },
     headingColor: {
       type: String,

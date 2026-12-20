@@ -1029,12 +1029,14 @@ export default function SettingsTab() {
             <label className="block font-semibold text-gray-700 mb-1.5">
               Portal Theme Color Scheme
             </label>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[
-                { id: 'white-green', label: 'Classic White & Green', color: 'bg-emerald-800' },
-                { id: 'emerald', label: 'Deep Emerald', color: 'bg-emerald-600' },
-                { id: 'forest', label: 'Forest Green', color: 'bg-green-900' },
-                { id: 'teal', label: 'Teal Green', color: 'bg-teal-800' },
+                { id: 'dark', label: 'Dark Slate', color: 'bg-gray-950' },
+                { id: 'purple', label: 'Royal Purple', color: 'bg-[#3b0d6e]' },
+                { id: 'white-green', label: 'Classic White & Green', color: 'bg-white border border-emerald-700' },
+                { id: 'emerald', label: 'Deep Emerald', color: 'bg-emerald-800' },
+                { id: 'forest', label: 'Forest Green', color: 'bg-green-950' },
+                { id: 'teal', label: 'Teal Green', color: 'bg-teal-900' },
               ].map((t) => (
                 <label
                   key={t.id}

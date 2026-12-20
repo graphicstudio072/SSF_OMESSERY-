@@ -57,10 +57,69 @@ export default function Header({
     };
   }, [profileOpen, publicMenuOpen]);
 
-  // Dark Admin Header Bar
+  // Theme-aware Admin Header Bar
   if (isAdmin) {
+    const adminThemeStyles = {
+      'white-green': {
+        bar: 'bg-white/95 border-emerald-100 text-gray-900 shadow-sm',
+        menuBtn: 'text-gray-700 hover:text-emerald-800 hover:bg-emerald-50 border-gray-200 hover:border-emerald-200',
+        title: 'text-gray-900',
+        subtitle: 'text-emerald-800/80',
+        badge: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+        profileOpen: 'bg-emerald-800 text-white border-emerald-800 ring-4 ring-emerald-100',
+        profileClosed: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100',
+      },
+      emerald: {
+        bar: 'bg-emerald-900/95 border-emerald-700/50 text-white shadow-lg shadow-emerald-950/25',
+        menuBtn: 'text-emerald-100 hover:text-white bg-white/10 hover:bg-white/20 border-white/15',
+        title: 'text-white',
+        subtitle: 'text-emerald-200',
+        badge: 'bg-emerald-400/20 text-emerald-100 border-emerald-300/30',
+        profileOpen: 'bg-emerald-600 text-white border-emerald-400 ring-4 ring-emerald-400/25',
+        profileClosed: 'bg-white/10 text-emerald-100 border-white/15 hover:bg-white/20 hover:text-white',
+      },
+      forest: {
+        bar: 'bg-green-950/95 border-green-800/50 text-white shadow-lg shadow-black/25',
+        menuBtn: 'text-green-100 hover:text-white bg-white/10 hover:bg-white/20 border-white/15',
+        title: 'text-white',
+        subtitle: 'text-green-200',
+        badge: 'bg-green-400/20 text-green-100 border-green-300/30',
+        profileOpen: 'bg-green-700 text-white border-green-500 ring-4 ring-green-400/25',
+        profileClosed: 'bg-white/10 text-green-100 border-white/15 hover:bg-white/20 hover:text-white',
+      },
+      teal: {
+        bar: 'bg-teal-900/95 border-teal-700/50 text-white shadow-lg shadow-teal-950/25',
+        menuBtn: 'text-teal-100 hover:text-white bg-white/10 hover:bg-white/20 border-white/15',
+        title: 'text-white',
+        subtitle: 'text-teal-200',
+        badge: 'bg-teal-400/20 text-teal-100 border-teal-300/30',
+        profileOpen: 'bg-teal-600 text-white border-teal-400 ring-4 ring-teal-400/25',
+        profileClosed: 'bg-white/10 text-teal-100 border-white/15 hover:bg-white/20 hover:text-white',
+      },
+      purple: {
+        bar: 'bg-[#2a0845]/95 border-white/15 text-white shadow-lg shadow-black/25',
+        menuBtn: 'text-purple-100 hover:text-white bg-white/10 hover:bg-white/20 border-white/15',
+        title: 'text-white',
+        subtitle: 'text-purple-200',
+        badge: 'bg-pink-500/20 text-pink-200 border-pink-400/30',
+        profileOpen: 'bg-pink-600 text-white border-pink-400 ring-4 ring-pink-500/25',
+        profileClosed: 'bg-white/10 text-pink-200 border-white/15 hover:bg-white/20 hover:text-white',
+      },
+      dark: {
+        bar: 'bg-gray-950/95 border-white/10 text-white shadow-lg shadow-black/25',
+        menuBtn: 'text-gray-200 hover:text-white bg-white/10 hover:bg-white/20 border-white/15',
+        title: 'text-white',
+        subtitle: 'text-gray-300',
+        badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/30',
+        profileOpen: 'bg-emerald-600 text-white border-emerald-500 ring-4 ring-emerald-500/25',
+        profileClosed: 'bg-white/10 text-emerald-300 border-white/15 hover:bg-white/20 hover:text-white',
+      },
+    };
+
+    const t = adminThemeStyles[settings.theme] || adminThemeStyles.dark;
+
     return (
-      <header className="sticky top-0 z-40 bg-gray-950/95 backdrop-blur-md border-b border-white/10 shadow-lg shadow-black/25 text-white transition-all">
+      <header className={`sticky top-0 z-40 backdrop-blur-md border-b transition-all ${t.bar}`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2.5 sm:gap-3 flex-nowrap">
             <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
@@ -69,7 +128,7 @@ export default function Header({
                   type="button"
                   onClick={onToggleDrawer}
                   aria-label="Open navigation menu"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-200 hover:text-white bg-white/10 hover:bg-white/20 border border-white/15 transition-colors touch-manipulation flex-shrink-0"
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors touch-manipulation flex-shrink-0 ${t.menuBtn}`}
                 >
                   <Menu className="w-5 h-5" />
                 </button>
@@ -94,14 +153,14 @@ export default function Header({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <h1 className="text-sm sm:text-lg font-bold text-white leading-tight truncate">
+                  <h1 className={`text-sm sm:text-lg font-bold leading-tight truncate ${t.title}`}>
                     <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="header" />
                   </h1>
-                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex-shrink-0">
+                  <span className={`hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border flex-shrink-0 ${t.badge}`}>
                     Admin Portal
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-gray-300 font-medium truncate">
+                <p className={`text-[11px] sm:text-xs font-medium truncate ${t.subtitle}`}>
                   {settings.eventSubtitle || 'Become Life • ജീവിതമാവുക'}
                 </p>
               </div>
@@ -114,9 +173,7 @@ export default function Header({
                 aria-label="Admin profile and actions"
                 aria-expanded={profileOpen}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all shadow-sm touch-manipulation flex-shrink-0 ${
-                  profileOpen
-                    ? 'bg-emerald-600 text-white border-emerald-500 ring-4 ring-emerald-500/25'
-                    : 'bg-white/10 text-emerald-300 border-white/15 hover:bg-white/20 hover:text-white'
+                  profileOpen ? t.profileOpen : t.profileClosed
                 }`}
               >
                 <User className="w-5 h-5" />
