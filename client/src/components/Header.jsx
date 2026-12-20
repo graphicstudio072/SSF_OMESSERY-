@@ -57,10 +57,10 @@ export default function Header({
     };
   }, [profileOpen, publicMenuOpen]);
 
-  // Admin Header keeps clean white/emerald admin bar
+  // Dark Admin Header Bar
   if (isAdmin) {
     return (
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-emerald-100 shadow-sm transition-all">
+      <header className="sticky top-0 z-40 bg-gray-950/95 backdrop-blur-md border-b border-white/10 shadow-lg shadow-black/25 text-white transition-all">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2.5 sm:gap-3 flex-nowrap">
             <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
@@ -69,13 +69,13 @@ export default function Header({
                   type="button"
                   onClick={onToggleDrawer}
                   aria-label="Open navigation menu"
-                  className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-700 hover:text-emerald-800 hover:bg-emerald-50 border border-gray-200 hover:border-emerald-200 transition-colors touch-manipulation flex-shrink-0"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center text-gray-200 hover:text-white bg-white/10 hover:bg-white/20 border border-white/15 transition-colors touch-manipulation flex-shrink-0"
                 >
                   <Menu className="w-5 h-5" />
                 </button>
               )}
 
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-950 flex items-center justify-center text-white shadow-md shadow-emerald-900/20 ring-1 ring-emerald-600/30 overflow-hidden flex-shrink-0">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-950 flex items-center justify-center text-white shadow-md shadow-emerald-950/40 ring-1 ring-white/20 overflow-hidden flex-shrink-0">
                 {settings.logoUrl ? (
                   <img
                     src={resolveImageUrl(settings.logoUrl)}
@@ -94,14 +94,14 @@ export default function Header({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center space-x-2 min-w-0">
-                  <h1 className="text-sm sm:text-lg font-bold text-gray-900 leading-tight truncate">
+                  <h1 className="text-sm sm:text-lg font-bold text-white leading-tight truncate">
                     <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="header" />
                   </h1>
-                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 flex-shrink-0">
+                  <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex-shrink-0">
                     Admin Portal
                   </span>
                 </div>
-                <p className="text-[11px] sm:text-xs text-emerald-800/80 font-medium truncate">
+                <p className="text-[11px] sm:text-xs text-gray-300 font-medium truncate">
                   {settings.eventSubtitle || 'Become Life • ജീവിതമാവുക'}
                 </p>
               </div>
@@ -115,8 +115,8 @@ export default function Header({
                 aria-expanded={profileOpen}
                 className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-all shadow-sm touch-manipulation flex-shrink-0 ${
                   profileOpen
-                    ? 'bg-emerald-800 text-white border-emerald-800 ring-4 ring-emerald-100'
-                    : 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                    ? 'bg-emerald-600 text-white border-emerald-500 ring-4 ring-emerald-500/25'
+                    : 'bg-white/10 text-emerald-300 border-white/15 hover:bg-white/20 hover:text-white'
                 }`}
               >
                 <User className="w-5 h-5" />
