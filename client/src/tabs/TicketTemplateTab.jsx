@@ -7,6 +7,7 @@ import {
   Upload,
   Save,
   Eye,
+  EyeOff,
   Pencil,
   Trash2,
   Loader2,
@@ -24,10 +25,10 @@ import {
 } from 'lucide-react';
 
 const DEFAULT_CONFIG = {
-  qr: { x: 74, y: 58, size: 22 },
-  name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
-  ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
-  unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  qr: { enabled: true, x: 74, y: 58, size: 22 },
+  name: { enabled: true, x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
+  ticketId: { enabled: true, x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
+  unit: { enabled: true, x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
   photo: {
     enabled: true,
     x: 74,
@@ -368,131 +369,139 @@ export default function TicketTemplateTab() {
                 />
 
                 {/* 1. Name */}
-                <div
-                  onPointerDown={(e) => handlePointerDown(e, 'name')}
-                  style={{
-                    position: 'absolute',
-                    left: `${config.name.x}%`,
-                    top: `${config.name.y}%`,
-                    transform: getTransform(config.name.align),
-                    maxWidth: getMaxTextWidth(config.name.x, config.name.align),
-                    fontSize: `${Math.max(8, config.name.fontSize * scale)}px`,
-                    color: config.name.color,
-                    fontWeight: config.name.fontWeight,
-                    textAlign: config.name.align,
-                    lineHeight: 1.18,
-                    whiteSpace: 'normal',
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                    boxSizing: 'border-box',
-                  }}
-                  className={`${
-                    previewMode
-                      ? ''
-                      : `cursor-move px-1.5 py-0.5 rounded border ${
-                          selectedField === 'name'
-                            ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
-                            : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
-                        }`
-                  }`}
-                >
-                  {SAMPLE_DATA.name}
-                </div>
+                {config.name?.enabled !== false && (
+                  <div
+                    onPointerDown={(e) => handlePointerDown(e, 'name')}
+                    style={{
+                      position: 'absolute',
+                      left: `${config.name.x}%`,
+                      top: `${config.name.y}%`,
+                      transform: getTransform(config.name.align),
+                      maxWidth: getMaxTextWidth(config.name.x, config.name.align),
+                      fontSize: `${Math.max(8, config.name.fontSize * scale)}px`,
+                      color: config.name.color,
+                      fontWeight: config.name.fontWeight,
+                      textAlign: config.name.align,
+                      lineHeight: 1.18,
+                      whiteSpace: 'normal',
+                      overflowWrap: 'anywhere',
+                      wordBreak: 'break-word',
+                      boxSizing: 'border-box',
+                    }}
+                    className={`${
+                      previewMode
+                        ? ''
+                        : `cursor-move px-1.5 py-0.5 rounded border ${
+                            selectedField === 'name'
+                              ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
+                              : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
+                          }`
+                    }`}
+                  >
+                    {SAMPLE_DATA.name}
+                  </div>
+                )}
 
                 {/* 2. Ticket Number */}
-                <div
-                  onPointerDown={(e) => handlePointerDown(e, 'ticketId')}
-                  style={{
-                    position: 'absolute',
-                    left: `${config.ticketId.x}%`,
-                    top: `${config.ticketId.y}%`,
-                    transform: getTransform(config.ticketId.align),
-                    maxWidth: getMaxTextWidth(config.ticketId.x, config.ticketId.align),
-                    fontSize: `${Math.max(8, config.ticketId.fontSize * scale)}px`,
-                    color: config.ticketId.color,
-                    fontWeight: config.ticketId.fontWeight,
-                    textAlign: config.ticketId.align,
-                    lineHeight: 1.18,
-                    whiteSpace: 'normal',
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                    boxSizing: 'border-box',
-                  }}
-                  className={`font-mono ${
-                    previewMode
-                      ? ''
-                      : `cursor-move px-1.5 py-0.5 rounded border ${
-                          selectedField === 'ticketId'
-                            ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
-                            : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
-                        }`
-                  }`}
-                >
-                  {SAMPLE_DATA.ticketId}
-                </div>
+                {config.ticketId?.enabled !== false && (
+                  <div
+                    onPointerDown={(e) => handlePointerDown(e, 'ticketId')}
+                    style={{
+                      position: 'absolute',
+                      left: `${config.ticketId.x}%`,
+                      top: `${config.ticketId.y}%`,
+                      transform: getTransform(config.ticketId.align),
+                      maxWidth: getMaxTextWidth(config.ticketId.x, config.ticketId.align),
+                      fontSize: `${Math.max(8, config.ticketId.fontSize * scale)}px`,
+                      color: config.ticketId.color,
+                      fontWeight: config.ticketId.fontWeight,
+                      textAlign: config.ticketId.align,
+                      lineHeight: 1.18,
+                      whiteSpace: 'normal',
+                      overflowWrap: 'anywhere',
+                      wordBreak: 'break-word',
+                      boxSizing: 'border-box',
+                    }}
+                    className={`font-mono ${
+                      previewMode
+                        ? ''
+                        : `cursor-move px-1.5 py-0.5 rounded border ${
+                            selectedField === 'ticketId'
+                              ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
+                              : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
+                          }`
+                    }`}
+                  >
+                    {SAMPLE_DATA.ticketId}
+                  </div>
+                )}
 
                 {/* 3. Unit */}
-                <div
-                  onPointerDown={(e) => handlePointerDown(e, 'unit')}
-                  style={{
-                    position: 'absolute',
-                    left: `${config.unit.x}%`,
-                    top: `${config.unit.y}%`,
-                    transform: getTransform(config.unit.align),
-                    maxWidth: getMaxTextWidth(config.unit.x, config.unit.align),
-                    fontSize: `${Math.max(8, config.unit.fontSize * scale)}px`,
-                    color: config.unit.color,
-                    fontWeight: config.unit.fontWeight,
-                    textAlign: config.unit.align,
-                    lineHeight: 1.18,
-                    whiteSpace: 'normal',
-                    overflowWrap: 'anywhere',
-                    wordBreak: 'break-word',
-                    boxSizing: 'border-box',
-                  }}
-                  className={`${
-                    previewMode
-                      ? ''
-                      : `cursor-move px-1.5 py-0.5 rounded border ${
-                          selectedField === 'unit'
-                            ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
-                            : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
-                        }`
-                  }`}
-                >
-                  {SAMPLE_DATA.unit}
-                </div>
+                {config.unit?.enabled !== false && (
+                  <div
+                    onPointerDown={(e) => handlePointerDown(e, 'unit')}
+                    style={{
+                      position: 'absolute',
+                      left: `${config.unit.x}%`,
+                      top: `${config.unit.y}%`,
+                      transform: getTransform(config.unit.align),
+                      maxWidth: getMaxTextWidth(config.unit.x, config.unit.align),
+                      fontSize: `${Math.max(8, config.unit.fontSize * scale)}px`,
+                      color: config.unit.color,
+                      fontWeight: config.unit.fontWeight,
+                      textAlign: config.unit.align,
+                      lineHeight: 1.18,
+                      whiteSpace: 'normal',
+                      overflowWrap: 'anywhere',
+                      wordBreak: 'break-word',
+                      boxSizing: 'border-box',
+                    }}
+                    className={`${
+                      previewMode
+                        ? ''
+                        : `cursor-move px-1.5 py-0.5 rounded border ${
+                            selectedField === 'unit'
+                              ? 'border-emerald-600 bg-emerald-500/15 ring-2 ring-emerald-500/40'
+                              : 'border-dashed border-gray-400/70 bg-white/30 hover:border-emerald-500'
+                          }`
+                    }`}
+                  >
+                    {SAMPLE_DATA.unit}
+                  </div>
+                )}
 
                 {/* 4. QR Code */}
-                <div
-                  onPointerDown={(e) => handlePointerDown(e, 'qr')}
-                  style={{
-                    position: 'absolute',
-                    left: `${config.qr.x}%`,
-                    top: `${config.qr.y}%`,
-                    transform: 'translate(-50%, -50%)',
-                    width: `${Math.max(24, (config.qr.size / 100) * canvasWidth)}px`,
-                    height: `${Math.max(24, (config.qr.size / 100) * canvasWidth)}px`,
-                  }}
-                  className={`bg-white p-1 rounded-lg shadow-sm ${
-                    previewMode
-                      ? ''
-                      : `cursor-move border-2 ${
-                          selectedField === 'qr'
-                            ? 'border-emerald-600 ring-2 ring-emerald-500/40'
-                            : 'border-dashed border-gray-400 hover:border-emerald-500'
-                        }`
-                  }`}
-                >
-                  <QRCodeSVG
-                    value={JSON.stringify({ ticketId: SAMPLE_DATA.ticketId, name: SAMPLE_DATA.name, unit: SAMPLE_DATA.unit })}
-                    size={Math.max(20, (config.qr.size / 100) * canvasWidth - 8)}
-                    level="H"
-                    includeMargin={false}
-                    fgColor="#0F5132"
-                    className="w-full h-full"
-                  />
-                </div>
+                {config.qr?.enabled !== false && (
+                  <div
+                    onPointerDown={(e) => handlePointerDown(e, 'qr')}
+                    style={{
+                      position: 'absolute',
+                      left: `${config.qr.x}%`,
+                      top: `${config.qr.y}%`,
+                      transform: 'translate(-50%, -50%)',
+                      width: `${Math.max(24, (config.qr.size / 100) * canvasWidth)}px`,
+                      height: `${Math.max(24, (config.qr.size / 100) * canvasWidth)}px`,
+                    }}
+                    className={`bg-white p-1 rounded-lg shadow-sm ${
+                      previewMode
+                        ? ''
+                        : `cursor-move border-2 ${
+                            selectedField === 'qr'
+                              ? 'border-emerald-600 ring-2 ring-emerald-500/40'
+                              : 'border-dashed border-gray-400 hover:border-emerald-500'
+                          }`
+                    }`}
+                  >
+                    <QRCodeSVG
+                      value={JSON.stringify({ ticketId: SAMPLE_DATA.ticketId, name: SAMPLE_DATA.name, unit: SAMPLE_DATA.unit })}
+                      size={Math.max(20, (config.qr.size / 100) * canvasWidth - 8)}
+                      level="H"
+                      includeMargin={false}
+                      fgColor="#0F5132"
+                      className="w-full h-full"
+                    />
+                  </div>
+                )}
 
                 {/* 5. Registrant Photo Placeholder */}
                 {config.photo?.enabled !== false && (
@@ -540,21 +549,61 @@ export default function TicketTemplateTab() {
                 Select Field to Edit
               </span>
               <div className="grid grid-cols-2 gap-2">
-                {FIELD_META.map(({ key, label, icon: Icon }) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedField(key)}
-                    className={`flex items-center space-x-2 px-3 py-2.5 rounded-xl text-xs font-bold border transition-all ${
-                      selectedField === key
-                        ? 'bg-emerald-800 text-white border-emerald-800 shadow-sm'
-                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50'
-                    }`}
-                  >
-                    <Icon className="w-3.5 h-3.5 flex-shrink-0" />
-                    <span className="truncate">{label}</span>
-                  </button>
-                ))}
+                {FIELD_META.map(({ key, label, icon: Icon }) => {
+                  const isEnabled = config[key]?.enabled !== false;
+                  const isSelected = selectedField === key;
+                  return (
+                    <div
+                      key={key}
+                      className={`flex items-center justify-between gap-1 px-2.5 py-2 rounded-xl border transition-all ${
+                        isSelected
+                          ? 'bg-emerald-800 text-white border-emerald-800 shadow-sm'
+                          : isEnabled
+                          ? 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50'
+                          : 'bg-gray-100/70 text-gray-400 border-dashed border-gray-300 opacity-75 hover:opacity-100'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setSelectedField(key)}
+                        className="flex items-center space-x-2 min-w-0 flex-1 text-left text-xs font-bold"
+                      >
+                        <Icon className="w-3.5 h-3.5 flex-shrink-0" />
+                        <span className="truncate">{label}</span>
+                        {!isEnabled && (
+                          <span
+                            className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded flex-shrink-0 ${
+                              isSelected
+                                ? 'bg-white/20 text-white'
+                                : 'bg-gray-200 text-gray-500'
+                            }`}
+                          >
+                            Hidden
+                          </span>
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => updateField(key, { enabled: !isEnabled })}
+                        title={isEnabled ? `Hide ${label}` : `Show ${label}`}
+                        aria-label={isEnabled ? `Hide ${label} on ticket` : `Show ${label} on ticket`}
+                        className={`p-1 rounded-lg transition-colors flex-shrink-0 ${
+                          isSelected
+                            ? 'hover:bg-white/15 text-white'
+                            : isEnabled
+                            ? 'hover:bg-emerald-100 text-emerald-700'
+                            : 'hover:bg-gray-200 text-gray-400'
+                        }`}
+                      >
+                        {isEnabled ? (
+                          <Eye className="w-3.5 h-3.5" />
+                        ) : (
+                          <EyeOff className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
@@ -591,6 +640,36 @@ export default function TicketTemplateTab() {
               </div>
             </div>
 
+            {/* Universal Show / Hide Toggle for Selected Element */}
+            {(() => {
+              const selectedMeta = FIELD_META.find((f) => f.key === selectedField);
+              const isVisible = activeCfg.enabled !== false;
+              return (
+                <label className="flex items-center justify-between p-3 rounded-xl border border-gray-200 bg-gray-50/70 cursor-pointer hover:bg-emerald-50/40 transition-colors">
+                  <span className="inline-flex items-center space-x-2 text-xs font-semibold text-gray-800">
+                    <input
+                      type="checkbox"
+                      checked={isVisible}
+                      onChange={(e) =>
+                        updateField(selectedField, { enabled: e.target.checked })
+                      }
+                      className="accent-emerald-700 rounded w-4 h-4"
+                    />
+                    <span>Show {selectedMeta?.label || selectedField} on Ticket</span>
+                  </span>
+                  <span
+                    className={`text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                      isVisible
+                        ? 'bg-emerald-100 text-emerald-800'
+                        : 'bg-gray-200 text-gray-500'
+                    }`}
+                  >
+                    {isVisible ? 'Visible' : 'Hidden'}
+                  </span>
+                </label>
+              );
+            })()}
+
             {selectedField === 'qr' ? (
               <div className="text-xs">
                 <label className="block font-semibold text-gray-700 mb-1">
@@ -608,15 +687,6 @@ export default function TicketTemplateTab() {
               </div>
             ) : selectedField === 'photo' ? (
               <div className="space-y-4 text-xs">
-                <label className="inline-flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={config.photo.enabled !== false}
-                    onChange={(e) => updateField('photo', { enabled: e.target.checked })}
-                    className="accent-emerald-700 rounded"
-                  />
-                  <span className="font-semibold text-gray-700">Show Registrant Photo on Ticket</span>
-                </label>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>

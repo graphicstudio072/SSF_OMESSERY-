@@ -1,10 +1,10 @@
 const Setting = require('../models/Setting');
 
 const DEFAULT_TICKET_TEMPLATE_CONFIG = {
-  qr: { x: 74, y: 58, size: 22 },
-  name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
-  ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
-  unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  qr: { enabled: true, x: 74, y: 58, size: 22 },
+  name: { enabled: true, x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
+  ticketId: { enabled: true, x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
+  unit: { enabled: true, x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
   photo: {
     enabled: true,
     x: 74,
@@ -28,9 +28,9 @@ const DEFAULT_BADGE_TEMPLATE_CONFIG = {
     borderWidth: 3,
     borderColor: '#FFFFFF',
   },
-  name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
-  unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
-  sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+  name: { enabled: true, x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
+  unit: { enabled: true, x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
+  sector: { enabled: true, x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
   role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
 };
 

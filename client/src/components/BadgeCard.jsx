@@ -13,9 +13,9 @@ export const DEFAULT_BADGE_CONFIG = {
     borderWidth: 3,
     borderColor: '#FFFFFF',
   },
-  name: { x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
-  unit: { x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
-  sector: { x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
+  name: { enabled: true, x: 50, y: 62, fontSize: 30, color: '#111827', align: 'center', fontWeight: '800' },
+  unit: { enabled: true, x: 50, y: 73, fontSize: 20, color: '#0F5132', align: 'center', fontWeight: '700' },
+  sector: { enabled: true, x: 50, y: 82, fontSize: 18, color: '#374151', align: 'center', fontWeight: '600' },
   role: { enabled: true, x: 50, y: 90, fontSize: 16, color: '#0F5132', align: 'center', fontWeight: '700' },
 };
 
@@ -132,14 +132,25 @@ export default function BadgeCard({ candidate, id, fixedWidth = null }) {
           </div>
         )}
 
-        <div className="bg-white/95 w-full rounded-xl p-3 space-y-1 shadow-sm border border-emerald-100">
-          <p className="text-base font-extrabold text-gray-900 truncate">{fields.name}</p>
-          <p className="text-xs font-bold text-emerald-800 truncate">{fields.unit}</p>
-          <p className="text-[11px] font-semibold text-gray-500 truncate">{fields.sector}</p>
-          {cfg.role.enabled !== false && (
-            <p className="text-[11px] font-bold text-blue-700 truncate">{fields.role}</p>
-          )}
-        </div>
+        {(cfg.name.enabled !== false ||
+          cfg.unit.enabled !== false ||
+          cfg.sector.enabled !== false ||
+          cfg.role.enabled !== false) && (
+          <div className="bg-white/95 w-full rounded-xl p-3 space-y-1 shadow-sm border border-emerald-100">
+            {cfg.name.enabled !== false && (
+              <p className="text-base font-extrabold text-gray-900 truncate">{fields.name}</p>
+            )}
+            {cfg.unit.enabled !== false && (
+              <p className="text-xs font-bold text-emerald-800 truncate">{fields.unit}</p>
+            )}
+            {cfg.sector.enabled !== false && (
+              <p className="text-[11px] font-semibold text-gray-500 truncate">{fields.sector}</p>
+            )}
+            {cfg.role.enabled !== false && (
+              <p className="text-[11px] font-bold text-blue-700 truncate">{fields.role}</p>
+            )}
+          </div>
+        )}
       </div>
     );
   }
@@ -193,58 +204,64 @@ export default function BadgeCard({ candidate, id, fixedWidth = null }) {
       )}
 
       {/* Name */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.name.x}%`,
-          top: `${cfg.name.y}%`,
-          transform: getTransform(cfg.name.align),
-          fontSize: `${Math.max(8, cfg.name.fontSize * scale)}px`,
-          color: cfg.name.color,
-          fontWeight: cfg.name.fontWeight,
-          textAlign: cfg.name.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {fields.name}
-      </div>
+      {cfg.name.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.name.x}%`,
+            top: `${cfg.name.y}%`,
+            transform: getTransform(cfg.name.align),
+            fontSize: `${Math.max(8, cfg.name.fontSize * scale)}px`,
+            color: cfg.name.color,
+            fontWeight: cfg.name.fontWeight,
+            textAlign: cfg.name.align,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {fields.name}
+        </div>
+      )}
 
       {/* Unit */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.unit.x}%`,
-          top: `${cfg.unit.y}%`,
-          transform: getTransform(cfg.unit.align),
-          fontSize: `${Math.max(8, cfg.unit.fontSize * scale)}px`,
-          color: cfg.unit.color,
-          fontWeight: cfg.unit.fontWeight,
-          textAlign: cfg.unit.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {fields.unit}
-      </div>
+      {cfg.unit.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.unit.x}%`,
+            top: `${cfg.unit.y}%`,
+            transform: getTransform(cfg.unit.align),
+            fontSize: `${Math.max(8, cfg.unit.fontSize * scale)}px`,
+            color: cfg.unit.color,
+            fontWeight: cfg.unit.fontWeight,
+            textAlign: cfg.unit.align,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {fields.unit}
+        </div>
+      )}
 
       {/* Sector */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.sector.x}%`,
-          top: `${cfg.sector.y}%`,
-          transform: getTransform(cfg.sector.align),
-          fontSize: `${Math.max(8, cfg.sector.fontSize * scale)}px`,
-          color: cfg.sector.color,
-          fontWeight: cfg.sector.fontWeight,
-          textAlign: cfg.sector.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {fields.sector}
-      </div>
+      {cfg.sector.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.sector.x}%`,
+            top: `${cfg.sector.y}%`,
+            transform: getTransform(cfg.sector.align),
+            fontSize: `${Math.max(8, cfg.sector.fontSize * scale)}px`,
+            color: cfg.sector.color,
+            fontWeight: cfg.sector.fontWeight,
+            textAlign: cfg.sector.align,
+            lineHeight: 1.15,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {fields.sector}
+        </div>
+      )}
 
       {/* Role */}
       {cfg.role.enabled !== false && (

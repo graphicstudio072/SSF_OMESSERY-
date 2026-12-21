@@ -4,10 +4,10 @@ import { useSettings } from '../context/SettingsContext';
 import { AlertTriangle, User } from 'lucide-react';
 
 const DEFAULT_CONFIG = {
-  qr: { x: 74, y: 58, size: 22 },
-  name: { x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
-  ticketId: { x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
-  unit: { x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
+  qr: { enabled: true, x: 74, y: 58, size: 22 },
+  name: { enabled: true, x: 8, y: 42, fontSize: 28, color: '#111827', align: 'left', fontWeight: '700' },
+  ticketId: { enabled: true, x: 8, y: 54, fontSize: 20, color: '#0F5132', align: 'left', fontWeight: '700' },
+  unit: { enabled: true, x: 8, y: 65, fontSize: 20, color: '#374151', align: 'left', fontWeight: '600' },
   photo: {
     enabled: true,
     x: 74,
@@ -120,36 +120,44 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
             )}
 
             <div className="space-y-1.5 min-w-0 flex-1">
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                  Name
-                </span>
-                <p className="text-base font-extrabold text-gray-900 break-words leading-snug">{candidate.name}</p>
-              </div>
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                  Ticket Number
-                </span>
-                <p className="text-xs font-mono font-bold text-emerald-800 break-all">{candidate.ticketId}</p>
-              </div>
-              <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
-                  SECTOR
-                </span>
-                <p className="text-xs font-semibold text-gray-700 break-words">{candidate.unit}</p>
-              </div>
+              {cfg.name.enabled !== false && (
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                    Name
+                  </span>
+                  <p className="text-base font-extrabold text-gray-900 break-words leading-snug">{candidate.name}</p>
+                </div>
+              )}
+              {cfg.ticketId.enabled !== false && (
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                    Ticket Number
+                  </span>
+                  <p className="text-xs font-mono font-bold text-emerald-800 break-all">{candidate.ticketId}</p>
+                </div>
+              )}
+              {cfg.unit.enabled !== false && (
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
+                    SECTOR
+                  </span>
+                  <p className="text-xs font-semibold text-gray-700 break-words">{candidate.unit}</p>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="p-2 bg-white rounded-2xl border border-emerald-100 shadow-sm flex-shrink-0">
-            <QRCodeSVG
-              value={qrPayload}
-              size={96}
-              level="H"
-              includeMargin={false}
-              fgColor="#0F5132"
-            />
-          </div>
+          {cfg.qr.enabled !== false && (
+            <div className="p-2 bg-white rounded-2xl border border-emerald-100 shadow-sm flex-shrink-0">
+              <QRCodeSVG
+                value={qrPayload}
+                size={96}
+                level="H"
+                includeMargin={false}
+                fgColor="#0F5132"
+              />
+            </div>
+          )}
         </div>
       </div>
     );
@@ -171,93 +179,101 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
       />
 
       {/* 1. Name */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.name.x}%`,
-          top: `${cfg.name.y}%`,
-          transform: getTransform(cfg.name.align),
-          maxWidth: getMaxTextWidth(cfg.name.x, cfg.name.align),
-          fontSize: `${Math.max(8, cfg.name.fontSize * scale)}px`,
-          color: cfg.name.color,
-          fontWeight: cfg.name.fontWeight,
-          textAlign: cfg.name.align,
-          lineHeight: 1.18,
-          whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
-          boxSizing: 'border-box',
-        }}
-      >
-        {candidate.name}
-      </div>
+      {cfg.name.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.name.x}%`,
+            top: `${cfg.name.y}%`,
+            transform: getTransform(cfg.name.align),
+            maxWidth: getMaxTextWidth(cfg.name.x, cfg.name.align),
+            fontSize: `${Math.max(8, cfg.name.fontSize * scale)}px`,
+            color: cfg.name.color,
+            fontWeight: cfg.name.fontWeight,
+            textAlign: cfg.name.align,
+            lineHeight: 1.18,
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            boxSizing: 'border-box',
+          }}
+        >
+          {candidate.name}
+        </div>
+      )}
 
       {/* 2. Ticket Number */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.ticketId.x}%`,
-          top: `${cfg.ticketId.y}%`,
-          transform: getTransform(cfg.ticketId.align),
-          maxWidth: getMaxTextWidth(cfg.ticketId.x, cfg.ticketId.align),
-          fontSize: `${Math.max(8, cfg.ticketId.fontSize * scale)}px`,
-          color: cfg.ticketId.color,
-          fontWeight: cfg.ticketId.fontWeight,
-          textAlign: cfg.ticketId.align,
-          lineHeight: 1.18,
-          whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
-          boxSizing: 'border-box',
-        }}
-        className="font-mono"
-      >
-        {candidate.ticketId}
-      </div>
+      {cfg.ticketId.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.ticketId.x}%`,
+            top: `${cfg.ticketId.y}%`,
+            transform: getTransform(cfg.ticketId.align),
+            maxWidth: getMaxTextWidth(cfg.ticketId.x, cfg.ticketId.align),
+            fontSize: `${Math.max(8, cfg.ticketId.fontSize * scale)}px`,
+            color: cfg.ticketId.color,
+            fontWeight: cfg.ticketId.fontWeight,
+            textAlign: cfg.ticketId.align,
+            lineHeight: 1.18,
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            boxSizing: 'border-box',
+          }}
+          className="font-mono"
+        >
+          {candidate.ticketId}
+        </div>
+      )}
 
       {/* 3. Unit / SECTOR */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.unit.x}%`,
-          top: `${cfg.unit.y}%`,
-          transform: getTransform(cfg.unit.align),
-          maxWidth: getMaxTextWidth(cfg.unit.x, cfg.unit.align),
-          fontSize: `${Math.max(8, cfg.unit.fontSize * scale)}px`,
-          color: cfg.unit.color,
-          fontWeight: cfg.unit.fontWeight,
-          textAlign: cfg.unit.align,
-          lineHeight: 1.18,
-          whiteSpace: 'normal',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
-          boxSizing: 'border-box',
-        }}
-      >
-        {candidate.unit}
-      </div>
+      {cfg.unit.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.unit.x}%`,
+            top: `${cfg.unit.y}%`,
+            transform: getTransform(cfg.unit.align),
+            maxWidth: getMaxTextWidth(cfg.unit.x, cfg.unit.align),
+            fontSize: `${Math.max(8, cfg.unit.fontSize * scale)}px`,
+            color: cfg.unit.color,
+            fontWeight: cfg.unit.fontWeight,
+            textAlign: cfg.unit.align,
+            lineHeight: 1.18,
+            whiteSpace: 'normal',
+            overflowWrap: 'anywhere',
+            wordBreak: 'break-word',
+            boxSizing: 'border-box',
+          }}
+        >
+          {candidate.unit}
+        </div>
+      )}
 
       {/* 4. QR Code */}
-      <div
-        style={{
-          position: 'absolute',
-          left: `${cfg.qr.x}%`,
-          top: `${cfg.qr.y}%`,
-          transform: 'translate(-50%, -50%)',
-          width: `${qrSizePx}px`,
-          height: `${qrSizePx}px`,
-        }}
-        className="bg-white p-1 rounded-lg shadow-sm"
-      >
-        <QRCodeSVG
-          value={qrPayload}
-          size={Math.max(20, qrSizePx - 8)}
-          level="H"
-          includeMargin={false}
-          fgColor="#0F5132"
-          className="w-full h-full"
-        />
-      </div>
+      {cfg.qr.enabled !== false && (
+        <div
+          style={{
+            position: 'absolute',
+            left: `${cfg.qr.x}%`,
+            top: `${cfg.qr.y}%`,
+            transform: 'translate(-50%, -50%)',
+            width: `${qrSizePx}px`,
+            height: `${qrSizePx}px`,
+          }}
+          className="bg-white p-1 rounded-lg shadow-sm"
+        >
+          <QRCodeSVG
+            value={qrPayload}
+            size={Math.max(20, qrSizePx - 8)}
+            level="H"
+            includeMargin={false}
+            fgColor="#0F5132"
+            className="w-full h-full"
+          />
+        </div>
+      )}
 
       {/* 5. Registrant Personal Photo (with object-fit: cover & graceful fallback) */}
       {cfg.photo.enabled !== false && (

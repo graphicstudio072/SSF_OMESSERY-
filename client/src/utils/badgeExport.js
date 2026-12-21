@@ -161,7 +161,7 @@ export const renderBadgeCanvasData = async (candidate, settings, resolveImageUrl
   // 3. Name, Unit, Sector, Role
   ['name', 'unit', 'sector', 'role'].forEach((key) => {
     const fCfg = cfg[key];
-    if (key === 'role' && fCfg?.enabled === false) return;
+    if (fCfg?.enabled === false) return;
     const text = fields[key];
     if (!text) return;
     ctx.save();

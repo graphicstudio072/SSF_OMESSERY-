@@ -101,11 +101,13 @@ const settingSchema = new mongoose.Schema(
     },
     ticketTemplateConfig: {
       qr: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 74 },
         y: { type: Number, default: 58 },
         size: { type: Number, default: 22 }, // width % of template
       },
       name: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 8 },
         y: { type: Number, default: 42 },
         fontSize: { type: Number, default: 28 },
@@ -114,6 +116,7 @@ const settingSchema = new mongoose.Schema(
         fontWeight: { type: String, default: '700' },
       },
       ticketId: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 8 },
         y: { type: Number, default: 54 },
         fontSize: { type: Number, default: 20 },
@@ -122,6 +125,7 @@ const settingSchema = new mongoose.Schema(
         fontWeight: { type: String, default: '700' },
       },
       unit: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 8 },
         y: { type: Number, default: 65 },
         fontSize: { type: Number, default: 20 },
@@ -156,6 +160,7 @@ const settingSchema = new mongoose.Schema(
         borderColor: { type: String, default: '#FFFFFF' },
       },
       name: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 50 },
         y: { type: Number, default: 62 },
         fontSize: { type: Number, default: 30 },
@@ -164,6 +169,7 @@ const settingSchema = new mongoose.Schema(
         fontWeight: { type: String, default: '800' },
       },
       unit: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 50 },
         y: { type: Number, default: 73 },
         fontSize: { type: Number, default: 20 },
@@ -172,6 +178,7 @@ const settingSchema = new mongoose.Schema(
         fontWeight: { type: String, default: '700' },
       },
       sector: {
+        enabled: { type: Boolean, default: true },
         x: { type: Number, default: 50 },
         y: { type: Number, default: 82 },
         fontSize: { type: Number, default: 18 },
