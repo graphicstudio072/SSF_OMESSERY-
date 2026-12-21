@@ -226,13 +226,6 @@ export default function AdminDashboardPage() {
     },
   ];
 
-  const allNavItems = navGroups.flatMap((entry) =>
-    entry.type === 'group' ? entry.children : [entry]
-  );
-
-  const activeItem =
-    allNavItems.find((item) => item.id === activeTab) || allNavItems[0];
-
   const handleSelectTab = (tabId) => {
     setActiveTab(tabId);
     setDrawerOpen(false);
@@ -240,36 +233,38 @@ export default function AdminDashboardPage() {
 
   const renderSidebarContent = (showCloseButton = false, variant = 'desktop') => (
     <div className="h-full flex flex-col bg-gradient-to-b from-[#1e0a36] via-[#260e45] to-[#1a0730] text-white border-r border-white/10">
-      {/* Sidebar Brand Header */}
-      <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
-        <div className="flex items-center space-x-3 min-w-0">
-          <SsfLogo
-            className="w-9 h-9 rounded-xl border border-white/20 shadow-inner"
-            fallbackBg="bg-white/10"
-            fallbackCompact
-            alt="SSF Logo"
-          />
-          <div className="min-w-0">
-            <p className="text-xs font-bold tracking-wide truncate text-white">
-              <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="drawer" />
-            </p>
-            <p className="text-[10px] text-purple-300 uppercase tracking-widest font-semibold">
-              Admin Console
-            </p>
+      {/* Brand header shown only inside the mobile slide-out drawer (desktop uses the single unified top header) */}
+      {variant === 'mobile' && (
+        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-3 min-w-0">
+            <SsfLogo
+              className="w-9 h-9 rounded-xl border border-white/20 shadow-inner"
+              fallbackBg="bg-white/10"
+              fallbackCompact
+              alt="SSF Logo"
+            />
+            <div className="min-w-0">
+              <p className="text-xs font-bold tracking-wide truncate text-white">
+                <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} slot="drawer" />
+              </p>
+              <p className="text-[10px] text-purple-300 uppercase tracking-widest font-semibold">
+                Admin Console
+              </p>
+            </div>
           </div>
-        </div>
 
-        {showCloseButton && (
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Close navigation menu"
-            className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors touch-manipulation"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        )}
-      </div>
+          {showCloseButton && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label="Close navigation menu"
+              className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors touch-manipulation"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Navigation Items */}
       <nav className="flex-1 overflow-y-auto p-3 space-y-1" aria-label="Admin Navigation">
@@ -443,25 +438,7 @@ export default function AdminDashboardPage() {
 
         {/* Main Expanding Content Area */}
         <div className="flex-1 min-w-0 flex flex-col">
-          <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
-            {/* Active Section Breadcrumb Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl px-5 py-3.5 border border-purple-100/90 shadow-sm">
-              <div className="flex items-center space-x-3 min-w-0">
-                <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white flex items-center justify-center shadow-sm flex-shrink-0">
-                  {activeItem.icon && <activeItem.icon className="w-4 h-4" />}
-                </div>
-                <div className="min-w-0">
-                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
-                    {activeItem.label}
-                  </h2>
-                  <p className="text-[11px] text-slate-500 truncate">{activeItem.subtitle}</p>
-                </div>
-              </div>
-              <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-purple-50 text-purple-800 border border-purple-200/70">
-                Admin Dashboard
-              </span>
-            </div>
-
+          <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 sm:py-6">
             {/* Full-width Tab Content Card */}
             <div className="w-full bg-white rounded-3xl p-4 sm:p-6 lg:p-8 shadow-[0_8px_30px_-10px_rgba(88,28,135,0.12)] border border-purple-100 min-h-[540px]">
               <Suspense fallback={<TabSkeleton />}>
