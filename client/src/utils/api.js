@@ -161,6 +161,8 @@ export const apiCheckInCandidate = (ticketId) =>
     method: 'POST',
     body: JSON.stringify({ ticketId }),
   });
+export const apiUpdateCandidate = (id, body) =>
+  request(`/candidates/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const apiToggleCandidateAttendance = (id) =>
   request(`/candidates/${id}/toggle-attendance`, { method: 'PATCH' });
 export const apiDeleteCandidate = (id) =>

@@ -38,11 +38,25 @@ import {
   RefreshCw,
 } from 'lucide-react';
 
+const DIVISION_EXTRA_ROLES = [
+  'Executive',
+  'Health & fitness',
+  'HSS',
+  'Campus',
+  'Da-wa',
+  'കലാലയം',
+];
+
 const ROLES = [
   'President',
   'General Secretary',
   'Executive Secretary',
   'Executive',
+  'Health & fitness',
+  'HSS',
+  'Campus',
+  'Da-wa',
+  'കലാലയം',
   'QD',
   'GD',
   "Let's Smile",
@@ -545,8 +559,8 @@ export default function RegisterPage() {
     if (field.id === 'role') {
       const baseOptions = field.options?.length > 0 ? field.options : ROLES;
       const options =
-        registrationScope === 'division' && !baseOptions.includes('Executive')
-          ? ['Executive', ...baseOptions]
+        registrationScope === 'division'
+          ? [...new Set([...DIVISION_EXTRA_ROLES, ...baseOptions])]
           : baseOptions;
       return (
         <div key={field.id}>

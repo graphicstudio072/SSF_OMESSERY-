@@ -12,6 +12,7 @@ router.get('/ticket/:ticketId', candidateController.getCandidateByTicket);
 router.post('/check-in', authMiddleware, candidateController.checkInCandidate);
 router.get('/', authMiddleware, candidateController.getAllCandidates);
 router.get('/attendance-stats', authMiddleware, candidateController.getAttendanceStats);
+router.put('/:id', authMiddleware, candidateController.updateCandidate);
 router.patch('/:id/toggle-attendance', authMiddleware, candidateController.toggleCandidateAttendance);
 router.delete('/:id', authMiddleware, candidateController.deleteCandidate);
 

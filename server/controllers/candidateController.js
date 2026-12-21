@@ -10,6 +10,11 @@ const ROLES = [
   'General Secretary',
   'Executive Secretary',
   'Executive',
+  'Health & fitness',
+  'HSS',
+  'Campus',
+  'Da-wa',
+  'കലാലയം',
   'QD',
   'GD',
   "Let's Smile",
@@ -529,6 +534,98 @@ exports.toggleCandidateAttendance = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Failed to update attendance status',
+      error: error.message,
+    });
+  }
+};
+
+// Update Candidate Details (Admin protected)
+exports.updateCandidate = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, phone, unit, role, photoUrl, customFields } = req.body;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid candidate ID' });
+    }
+
+    const candidate = await Candidate.findById(id);
+    if (!candidate) {
+      return res.status(404).json({ success: false, message: 'Candidate not found' });
+    }
+
+    if (name !== undefined) {
+      const trimmedName = String(name).trim();
+      if (!trimmedName) {
+        return res.status(400).json({ success: false, message: 'Candidate name cannot be empty' });
+      }
+      candidate.name = trimmedName;
+    }
+
+    if (phone !== undefined) {
+      const cleanedPhone = String(phone).replace(/\D/g, '');
+      if (cleanedPhone && cleanedPhone.length < 10) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please enter a valid 10-digit mobile number',
+        });
+      }
+      candidate.phone = cleanedPhone;
+    }
+
+    if (unit !== undefined) {
+      candidate.unit = String(unit).trim() || 'General';
+    }
+
+    if (role !== undefined) {
+      candidate.role = String(role).trim();
+    }
+
+    if (photoUrl !== undefined) {
+      const trimmedPhoto = String(photoUrl || '').trim();
+      if (trimmedPhoto) {
+        const isDataImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedPhoto);
+        const isHttpUrl = /^https?:\/\//i.test(trimmedPhoto);
+        if (!isDataImage && !isHttpUrl) {
+          return res.status(400).json({
+            success: false,
+            message: 'Invalid photo format. Please upload a JPG, PNG, or WebP image.',
+          });
+        }
+        if (trimmedPhoto.length > 3 * 1024 * 1024) {
+          return res.status(400).json({
+            success: false,
+            message: 'Uploaded photo is too large. Please use a smaller image (max 2MB).',
+          });
+        }
+      }
+      candidate.photoUrl = trimmedPhoto;
+    }
+
+    if (customFields !== undefined && customFields && typeof customFields === 'object' && !Array.isArray(customFields)) {
+      const nextCustom = { ...(candidate.customFields || {}) };
+      for (const [k, v] of Object.entries(customFields)) {
+        if (v === undefined || v === null || (typeof v === 'string' && v.trim() === '')) {
+          delete nextCustom[k];
+        } else {
+          nextCustom[k] = Array.isArray(v) ? v : String(v).trim();
+        }
+      }
+      candidate.customFields = nextCustom;
+      candidate.markModified('customFields');
+    }
+
+    await candidate.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Candidate details updated successfully.',
+      candidate,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update candidate details',
       error: error.message,
     });
   }

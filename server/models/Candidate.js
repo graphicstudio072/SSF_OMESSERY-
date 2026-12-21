@@ -1,10 +1,24 @@
 const mongoose = require('mongoose');
 
+const DIVISION_EXTRA_ROLES = [
+  'Executive',
+  'Health & fitness',
+  'HSS',
+  'Campus',
+  'Da-wa',
+  'കലാലയം',
+];
+
 const ROLES = [
   'President',
   'General Secretary',
   'Executive Secretary',
   'Executive',
+  'Health & fitness',
+  'HSS',
+  'Campus',
+  'Da-wa',
+  'കലാലയം',
   'QD',
   'GD',
   "Let's Smile",
@@ -88,3 +102,4 @@ const candidateSchema = new mongoose.Schema(
 
 module.exports = mongoose.model('Candidate', candidateSchema);
 module.exports.ROLES = ROLES;
+module.exports.DIVISION_EXTRA_ROLES = DIVISION_EXTRA_ROLES;

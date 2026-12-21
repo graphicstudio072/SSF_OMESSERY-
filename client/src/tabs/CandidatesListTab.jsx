@@ -8,6 +8,7 @@ import {
 import { useSettings } from '../context/SettingsContext';
 import TicketModal from '../components/TicketModal';
 import BadgeCard from '../components/BadgeCard';
+import EditCandidateModal from '../components/EditCandidateModal';
 import {
   exportSingleBadgePng,
   exportSingleBadgePdf,
@@ -31,6 +32,7 @@ import {
   FileArchive,
   Printer,
   FileText,
+  Pencil,
 } from 'lucide-react';
 
 // --- Toast Notification Component ---
@@ -118,6 +120,7 @@ export default function CandidatesListTab() {
   const [eventFilter, setEventFilter] = useState('all');
   const [activeTicket, setActiveTicket] = useState(null);
   const [activeBadgeCandidate, setActiveBadgeCandidate] = useState(null);
+  const [editCandidate, setEditCandidate] = useState(null);
 
   // Multi-select & bulk badge export state
   const [selectedIds, setSelectedIds] = useState([]);
@@ -586,6 +589,15 @@ export default function CandidatesListTab() {
                         <div className="flex items-center justify-end space-x-1.5">
                           <button
                             type="button"
+                            onClick={() => setEditCandidate(c)}
+                            className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-lg transition-colors touch-manipulation"
+                            title="Edit candidate"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Edit</span>
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => setActiveTicket(c)}
                             className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors touch-manipulation"
                             title="View Pass"
@@ -637,6 +649,14 @@ export default function CandidatesListTab() {
                       </div>
                     </div>
                     <div className="flex items-center space-x-1.5 flex-shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setEditCandidate(c)}
+                        className="p-2 text-violet-800 bg-violet-50 hover:bg-violet-100 border border-violet-200 rounded-xl touch-manipulation"
+                        title="Edit candidate"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       <button
                         type="button"
                         onClick={() => setActiveBadgeCandidate(c)}
@@ -718,6 +738,21 @@ export default function CandidatesListTab() {
         candidate={activeTicket}
         isOpen={!!activeTicket}
         onClose={() => setActiveTicket(null)}
+      />
+
+      <EditCandidateModal
+        candidate={editCandidate}
+        isOpen={!!editCandidate}
+        onClose={() => setEditCandidate(null)}
+        onSaved={(updated) => {
+          setCandidates((prev) =>
+            prev.map((c) => (c._id === updated._id ? updated : c))
+          );
+          if (activeTicket?._id === updated._id) setActiveTicket(updated);
+          if (activeBadgeCandidate?._id === updated._id) setActiveBadgeCandidate(updated);
+          setEditCandidate(null);
+          showToast(`"${updated.name}" updated successfully.`, 'success');
+        }}
       />
 
       {/* Single Badge Preview & Download Modal */}
