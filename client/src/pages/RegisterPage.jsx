@@ -104,6 +104,7 @@ export default function RegisterPage() {
   });
   const [customValues, setCustomValues] = useState({});
   const [photoUrl, setPhotoUrl] = useState('');
+  const [photoError, setPhotoError] = useState('');
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [pendingCropSrc, setPendingCropSrc] = useState('');
   const photoInputRef = useRef(null);
@@ -212,14 +213,17 @@ export default function RegisterPage() {
 
     const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
     if (!allowedTypes.includes(file.type.toLowerCase())) {
+      setPhotoError('Only JPG, JPEG, PNG, and WebP images are allowed.');
       setFormError('Only JPG, JPEG, PNG, and WebP images are allowed.');
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
+      setPhotoError('Image file is too large. Please select a photo under 10MB.');
       setFormError('Image file is too large. Please select a photo under 10MB.');
       return;
     }
 
+    setPhotoError('');
     setFormError('');
     setPhotoProcessing(true);
     const reader = new FileReader();
@@ -280,6 +284,15 @@ export default function RegisterPage() {
       }
     }
 
+    // Mandatory personal photo validation
+    if (!photoUrl || !photoUrl.trim()) {
+      const msg = 'Please upload your photo to continue registration.';
+      setPhotoError(msg);
+      setFormError(msg);
+      return;
+    }
+    setPhotoError('');
+
     const cleanPhone = formData.phone.replace(/\D/g, '');
     const submittedUnit = registrationScope === 'division' ? 'Division' : formData.unit || 'General';
 
@@ -308,6 +321,7 @@ export default function RegisterPage() {
           setFormData((prev) => ({ ...prev, name: '', phone: '', role: '' }));
           setCustomValues({});
           setPhotoUrl('');
+          setPhotoError('');
         }
       } else {
         setFormError(res.message || 'Registration failed. Please try again.');
@@ -864,10 +878,11 @@ export default function RegisterPage() {
           <form onSubmit={handleRegister} className="mt-5 space-y-4 text-left">
             {formFields.map((field) => renderField(field))}
 
-            {/* Personal Photo Upload Field */}
+            {/* Personal Photo Upload Field (Mandatory) */}
             <div>
               <label className={labelBaseClass}>
-                Upload Personal Photo (Passport size / Clear face)
+                Upload Personal Photo (Passport size / Clear face){' '}
+                <span className={darkTheme ? 'text-pink-400' : 'text-red-500'}>*</span>
               </label>
               <input
                 ref={photoInputRef}
@@ -912,7 +927,10 @@ export default function RegisterPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setPhotoUrl('')}
+                        onClick={() => {
+                          setPhotoUrl('');
+                          setPhotoError('Please upload your photo to continue registration.');
+                        }}
                         className={`inline-flex items-center space-x-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold transition-colors ${
                           darkTheme
                             ? 'bg-red-500/20 hover:bg-red-500/30 text-red-200 border border-red-400/30'
@@ -931,7 +949,9 @@ export default function RegisterPage() {
                   onClick={() => photoInputRef.current?.click()}
                   disabled={photoProcessing}
                   className={`w-full py-4 px-4 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center space-y-1.5 transition-all touch-manipulation ${
-                    darkTheme
+                    photoError
+                      ? 'bg-red-500/10 border-red-400 text-red-200'
+                      : darkTheme
                       ? 'bg-white/5 hover:bg-white/10 border-white/25 text-purple-100'
                       : 'bg-gray-50/70 hover:bg-gray-100 border-gray-300 text-gray-600'
                   }`}
@@ -957,6 +977,18 @@ export default function RegisterPage() {
                     </>
                   )}
                 </button>
+              )}
+
+              {photoError && (
+                <p
+                  role="alert"
+                  className={`mt-1.5 text-xs font-semibold flex items-center gap-1.5 ${
+                    darkTheme ? 'text-red-300' : 'text-red-600'
+                  }`}
+                >
+                  <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
+                  <span>{photoError}</span>
+                </p>
               )}
             </div>
 
@@ -1203,6 +1235,7 @@ export default function RegisterPage() {
         }}
         onApply={(croppedDataUrl) => {
           setPhotoUrl(croppedDataUrl);
+          setPhotoError('');
           setPendingCropSrc('');
         }}
       />

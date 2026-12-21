@@ -180,26 +180,30 @@ exports.registerCandidate = async (req, res) => {
       }
     }
 
-    // 4b. Validate optional personal photo
-    let sanitizedPhotoUrl = '';
-    if (photoUrl && typeof photoUrl === 'string' && photoUrl.trim()) {
-      const trimmedPhoto = photoUrl.trim();
-      const isDataImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedPhoto);
-      const isHttpUrl = /^https?:\/\//i.test(trimmedPhoto);
-      if (!isDataImage && !isHttpUrl) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid photo format. Please upload a JPG, PNG, or WebP image.',
-        });
-      }
-      if (trimmedPhoto.length > 3 * 1024 * 1024) {
-        return res.status(400).json({
-          success: false,
-          message: 'Uploaded photo is too large. Please use a smaller image (max 2MB).',
-        });
-      }
-      sanitizedPhotoUrl = trimmedPhoto;
+    // 4b. Validate MANDATORY personal photo
+    if (!photoUrl || typeof photoUrl !== 'string' || !photoUrl.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please upload your photo to continue registration.',
+      });
     }
+
+    const trimmedPhoto = photoUrl.trim();
+    const isDataImage = /^data:image\/(jpeg|jpg|png|webp);base64,/i.test(trimmedPhoto);
+    const isHttpUrl = /^https?:\/\//i.test(trimmedPhoto);
+    if (!isDataImage && !isHttpUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid photo format. Please upload a JPG, PNG, or WebP image.',
+      });
+    }
+    if (trimmedPhoto.length > 3 * 1024 * 1024) {
+      return res.status(400).json({
+        success: false,
+        message: 'Uploaded photo is too large. Please use a smaller image (max 2MB).',
+      });
+    }
+    const sanitizedPhotoUrl = trimmedPhoto;
 
     // 5. Check duplicate registration by phone within the same event scope
     if (cleanedPhone) {
