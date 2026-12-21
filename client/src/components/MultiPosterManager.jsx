@@ -20,7 +20,16 @@ export default function MultiPosterManager({ onNotice }) {
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [shuffleInterval, setShuffleInterval] = useState(
+    Number(settings.posterShuffleInterval) || 4
+  );
   const fileInputRef = useRef(null);
+
+  useEffect(() => {
+    if (settings.posterShuffleInterval) {
+      setShuffleInterval(Number(settings.posterShuffleInterval) || 4);
+    }
+  }, [settings.posterShuffleInterval]);
 
   // Sync from settings (with backwards compatibility for legacy posterUrl)
   useEffect(() => {
@@ -151,10 +160,13 @@ export default function MultiPosterManager({ onNotice }) {
     notify('', '');
     try {
       const payload = posters.map((p, idx) => ({ ...p, order: idx }));
-      const res = await apiUpdateSettings({ posters: payload });
+      const res = await apiUpdateSettings({
+        posters: payload,
+        posterShuffleInterval: shuffleInterval,
+      });
       if (res.success) {
         setDirty(false);
-        notify('success', 'Poster order, captions, and visibility saved!');
+        notify('success', 'Poster order, captions, visibility & shuffle interval saved!');
         await refreshSettings();
       } else {
         notify('error', res.message || 'Failed to save poster changes.');
@@ -224,6 +236,31 @@ export default function MultiPosterManager({ onNotice }) {
             </button>
           )}
         </div>
+      </div>
+
+      {/* Auto-Shuffle Interval Control */}
+      <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-violet-50/70 border border-violet-200/70 text-xs">
+        <div>
+          <span className="font-bold text-violet-950 block">Auto-Shuffle Interval</span>
+          <span className="text-[11px] text-violet-700/80">
+            Cycles automatically when 2 or more posters are active.
+          </span>
+        </div>
+        <select
+          value={shuffleInterval}
+          onChange={(e) => {
+            setShuffleInterval(Number(e.target.value));
+            setDirty(true);
+          }}
+          aria-label="Auto-shuffle interval"
+          className="px-3 py-1.5 bg-white border border-violet-300 rounded-xl font-bold text-violet-900 text-xs outline-none focus:ring-2 focus:ring-violet-200"
+        >
+          {[2, 3, 4, 5, 8, 10, 15].map((sec) => (
+            <option key={sec} value={sec}>
+              Every {sec}s
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Poster Items List */}

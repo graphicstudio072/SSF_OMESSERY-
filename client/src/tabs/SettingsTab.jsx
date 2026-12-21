@@ -62,6 +62,8 @@ export default function SettingsTab() {
     eventTheme: settings.eventTheme || '',
     eventDate: settings.eventDate || '',
     eventTime: settings.eventTime || '',
+    countdownTarget: settings.countdownTarget || '',
+    closeOnCountdownExpire: Boolean(settings.closeOnCountdownExpire),
     venue: settings.venue || '',
     sectorName: settings.sectorName || '',
     theme: settings.theme || 'white-green',
@@ -110,6 +112,8 @@ export default function SettingsTab() {
       eventTheme: settings.eventTheme || '',
       eventDate: settings.eventDate || '',
       eventTime: settings.eventTime || '',
+      countdownTarget: settings.countdownTarget || '',
+      closeOnCountdownExpire: Boolean(settings.closeOnCountdownExpire),
       venue: settings.venue || '',
       sectorName: settings.sectorName || '',
       theme: settings.theme || 'white-green',
@@ -962,6 +966,41 @@ export default function SettingsTab() {
               placeholder="e.g. 09:00 AM - 05:00 PM"
               className="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
             />
+          </div>
+
+          {/* Live Countdown Target Date & Time */}
+          <div>
+            <label className="block font-semibold text-gray-700 mb-1">
+              Countdown Target Date &amp; Time
+            </label>
+            <input
+              type="datetime-local"
+              name="countdownTarget"
+              value={formData.countdownTarget}
+              onChange={handleChange}
+              className="w-full px-3 py-2.5 bg-gray-50 border border-gray-300 rounded-xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none"
+            />
+            <span className="text-[10px] text-gray-400 mt-1 block">
+              Leave blank to auto-parse from Event Date &amp; Time above.
+            </span>
+          </div>
+
+          {/* Close Registration on Timer Expiry */}
+          <div className="flex items-center pt-5">
+            <label className="inline-flex items-center space-x-2 cursor-pointer text-xs font-semibold text-gray-700">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.closeOnCountdownExpire)}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    closeOnCountdownExpire: e.target.checked,
+                  }))
+                }
+                className="accent-emerald-700 rounded w-4 h-4"
+              />
+              <span>Disable Submit Button when countdown expires</span>
+            </label>
           </div>
 
           {/* Venue */}

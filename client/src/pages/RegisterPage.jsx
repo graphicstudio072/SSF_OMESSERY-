@@ -7,6 +7,7 @@ import VisualFormLayout from '../components/VisualFormLayout';
 import PhotoCropModal from '../components/PhotoCropModal';
 import DivisionTitle from '../components/DivisionTitle';
 import PosterCarousel from '../components/PosterCarousel';
+import CountdownTimer from '../components/CountdownTimer';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiGetUnits,
@@ -105,6 +106,7 @@ export default function RegisterPage() {
   const [customValues, setCustomValues] = useState({});
   const [photoUrl, setPhotoUrl] = useState('');
   const [photoError, setPhotoError] = useState('');
+  const [countdownExpired, setCountdownExpired] = useState(false);
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [pendingCropSrc, setPendingCropSrc] = useState('');
   const photoInputRef = useRef(null);
@@ -849,6 +851,16 @@ export default function RegisterPage() {
         </div>
       ) : (
         <>
+          {/* Live Event Countdown Timer */}
+          <CountdownTimer
+            targetDate={activeEvent?.countdownTarget || settings.countdownTarget}
+            eventDate={activeEvent?.eventDate || settings.eventDate}
+            eventTime={activeEvent?.eventTime || settings.eventTime}
+            closeOnExpire={Boolean(settings.closeOnCountdownExpire)}
+            darkTheme={darkTheme}
+            onExpireChange={setCountdownExpired}
+          />
+
           {formSuccess && (
             <div
               className={`mt-4 p-3.5 rounded-2xl text-xs sm:text-sm flex items-start space-x-2 border ${
@@ -994,7 +1006,7 @@ export default function RegisterPage() {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || (countdownExpired && Boolean(settings.closeOnCountdownExpire))}
               style={
                 isVisualMode && cardStyle.buttonBg
                   ? { backgroundColor: cardStyle.buttonBg, color: cardStyle.buttonText || '#FFFFFF' }

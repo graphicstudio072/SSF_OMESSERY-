@@ -27,6 +27,21 @@ const settingSchema = new mongoose.Schema(
       default: '09:00 AM - 05:00 PM',
       trim: true,
     },
+    countdownTarget: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    closeOnCountdownExpire: {
+      type: Boolean,
+      default: false,
+    },
+    posterShuffleInterval: {
+      type: Number,
+      default: 4,
+      min: 2,
+      max: 30,
+    },
     venue: {
       type: String,
       default: 'Omessery, Kozhikode',

@@ -1,9 +1,7 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { ChevronLeft, ChevronRight, Plus, X, Pause, Play } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Maximize2, X } from 'lucide-react';
 import { useSettings } from '../context/SettingsContext';
 import DivisionTitle from './DivisionTitle';
-
-const AUTO_SLIDE_MS = 4500;
 
 export default function PosterCarousel({ posters: postersProp }) {
   const { settings, resolveImageUrl } = useSettings();
@@ -37,10 +35,10 @@ export default function PosterCarousel({ posters: postersProp }) {
     return [];
   }, [postersProp, settings.posters, settings.posterUrl, settings.eventName]);
 
+  const shuffleMs = Math.min(30, Math.max(2, Number(settings.posterShuffleInterval) || 4)) * 1000;
+
   const [activeIndex, setActiveIndex] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
   const [lightboxOpen, setLightboxOpen] = useState(false);
-  const touchStartXRef = useRef(null);
 
   // Keep activeIndex in bounds when slides change
   useEffect(() => {
@@ -49,14 +47,14 @@ export default function PosterCarousel({ posters: postersProp }) {
     }
   }, [slides.length, activeIndex]);
 
-  // Auto-slide every 4.5s when >1 slide and not paused / lightbox closed
+  // Continuously auto-shuffle when 2+ posters are active (pauses only while fullscreen lightbox is open)
   useEffect(() => {
-    if (slides.length <= 1 || isPaused || lightboxOpen) return;
+    if (slides.length <= 1 || lightboxOpen) return;
     const timer = setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % slides.length);
-    }, AUTO_SLIDE_MS);
+    }, shuffleMs);
     return () => clearInterval(timer);
-  }, [slides.length, isPaused, lightboxOpen]);
+  }, [slides.length, shuffleMs, lightboxOpen]);
 
   // Close lightbox on Escape
   useEffect(() => {
@@ -67,27 +65,6 @@ export default function PosterCarousel({ posters: postersProp }) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [lightboxOpen]);
-
-  const goTo = (index) => {
-    if (slides.length === 0) return;
-    const next = ((index % slides.length) + slides.length) % slides.length;
-    setActiveIndex(next);
-  };
-
-  const handleTouchStart = (e) => {
-    setIsPaused(true);
-    touchStartXRef.current = e.touches[0]?.clientX ?? null;
-  };
-
-  const handleTouchEnd = (e) => {
-    if (touchStartXRef.current === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-    const delta = endX - touchStartXRef.current;
-    if (Math.abs(delta) > 45) {
-      goTo(delta < 0 ? activeIndex + 1 : activeIndex - 1);
-    }
-    touchStartXRef.current = null;
-  };
 
   // Fallback artwork when no poster is uploaded
   if (slides.length === 0) {
@@ -130,22 +107,14 @@ export default function PosterCarousel({ posters: postersProp }) {
   const activeSlide = slides[activeIndex] || slides[0];
 
   return (
-    <div
-      className="relative rounded-3xl p-3 sm:p-4 bg-gradient-to-br from-[#23063d]/95 via-[#320b57]/90 to-[#4a1060]/95 border border-white/20 shadow-[0_20px_50px_-10px_rgba(15,4,34,0.75)] overflow-hidden"
-      onMouseEnter={() => setIsPaused(true)}
-      onMouseLeave={() => setIsPaused(false)}
-    >
+    <div className="relative rounded-3xl p-3 sm:p-4 bg-gradient-to-br from-[#23063d]/95 via-[#320b57]/90 to-[#4a1060]/95 border border-white/20 shadow-[0_20px_50px_-10px_rgba(15,4,34,0.75)] overflow-hidden">
       <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-pink-500/20 blur-2xl pointer-events-none" />
       <div className="absolute -bottom-12 -left-12 w-44 h-44 rounded-full bg-purple-500/25 blur-2xl pointer-events-none" />
 
-      {/* Main Horizontal Sliding Viewport */}
-      <div
-        className="relative rounded-2xl overflow-hidden bg-black/30 border border-white/15 select-none"
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-      >
+      {/* Clean Auto-Sliding Poster Viewport (no counter pill, no arrows, no bottom thumbnails/dots) */}
+      <div className="relative rounded-2xl overflow-hidden bg-black/30 border border-white/15 select-none">
         <div
-          className="flex transition-transform duration-500 ease-out"
+          className="flex transition-transform duration-700 ease-in-out"
           style={{ transform: `translateX(-${activeIndex * 100}%)` }}
         >
           {slides.map((slide, idx) => (
@@ -165,59 +134,15 @@ export default function PosterCarousel({ posters: postersProp }) {
           ))}
         </div>
 
-        {/* Left / Right Arrows (when >1 poster) */}
-        {slides.length > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPaused(true);
-                goTo(activeIndex - 1);
-              }}
-              aria-label="Previous poster"
-              className="absolute left-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-md flex items-center justify-center transition-all"
-            >
-              <ChevronLeft className="w-5 h-5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setIsPaused(true);
-                goTo(activeIndex + 1);
-              }}
-              aria-label="Next poster"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-black/45 hover:bg-black/70 text-white border border-white/20 backdrop-blur-md flex items-center justify-center transition-all"
-            >
-              <ChevronRight className="w-5 h-5" />
-            </button>
-          </>
-        )}
-
-        {/* Active Slide Counter Badge (top-left) */}
-        {slides.length > 1 && (
-          <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md border border-white/20 text-[10px] font-bold text-white flex items-center gap-1.5">
-            <span>
-              {activeIndex + 1} / {slides.length}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIsPaused((p) => !p)}
-              aria-label={isPaused ? 'Resume auto-slide' : 'Pause auto-slide'}
-              className="text-purple-200 hover:text-white"
-            >
-              {isPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
-            </button>
-          </div>
-        )}
-
-        {/* Bottom-right "+" Zoom / View Active Poster Button */}
+        {/* Subtle Square Expand / Zoom Icon in bottom-right corner */}
         <button
           type="button"
           onClick={() => setLightboxOpen(true)}
-          aria-label="View poster full screen"
-          className="absolute bottom-3 right-3 w-10 h-10 rounded-full bg-gradient-to-br from-pink-500 to-violet-600 hover:from-pink-600 hover:to-violet-700 text-white border border-white/30 shadow-lg flex items-center justify-center transition-transform active:scale-95"
+          aria-label="Expand poster"
+          title="View full poster"
+          className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-lg bg-black/45 hover:bg-black/70 text-white/90 hover:text-white border border-white/25 backdrop-blur-md flex items-center justify-center transition-all active:scale-95"
         >
-          <Plus className="w-5 h-5" />
+          <Maximize2 className="w-3.5 h-3.5" />
         </button>
       </div>
 
@@ -230,66 +155,6 @@ export default function PosterCarousel({ posters: postersProp }) {
           <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
         </span>
       </div>
-
-      {/* Bottom Indicators: Dots/Pills + Compact Thumbnail Strip (when >1 slide) */}
-      {slides.length > 1 && (
-        <div className="mt-3 pt-2.5 border-t border-white/10 space-y-2.5 relative z-10">
-          {/* Dots / Pills */}
-          <div className="flex items-center justify-center gap-1.5" role="tablist" aria-label="Poster slides">
-            {slides.map((slide, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={slide.id || idx}
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={`Show poster ${idx + 1}`}
-                  onClick={() => {
-                    setIsPaused(true);
-                    goTo(idx);
-                  }}
-                  className={`h-2 rounded-full transition-all ${
-                    isActive
-                      ? 'w-7 bg-gradient-to-r from-cyan-300 via-pink-400 to-violet-400 shadow-[0_0_8px_rgba(244,114,182,0.7)]'
-                      : 'w-2 bg-white/30 hover:bg-white/60'
-                  }`}
-                />
-              );
-            })}
-          </div>
-
-          {/* Compact Thumbnail Strip */}
-          <div className="flex items-center justify-center gap-2 overflow-x-auto pb-0.5">
-            {slides.map((slide, idx) => {
-              const isActive = idx === activeIndex;
-              return (
-                <button
-                  key={`thumb-${slide.id || idx}`}
-                  type="button"
-                  onClick={() => {
-                    setIsPaused(true);
-                    goTo(idx);
-                  }}
-                  aria-label={`Jump to poster ${idx + 1}`}
-                  className={`relative w-16 h-12 sm:w-20 sm:h-14 rounded-xl overflow-hidden flex-shrink-0 border-2 transition-all bg-black/30 ${
-                    isActive
-                      ? 'border-pink-400 ring-2 ring-pink-400/40 scale-105 opacity-100'
-                      : 'border-white/15 opacity-60 hover:opacity-90'
-                  }`}
-                >
-                  <img
-                    src={resolveImageUrl(slide.url)}
-                    alt={slide.caption || `Poster thumbnail ${idx + 1}`}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
-                  />
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Fullscreen Poster Lightbox Modal */}
       {lightboxOpen && activeSlide && (

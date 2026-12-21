@@ -94,6 +94,9 @@ exports.getSettings = async (req, res) => {
       eventTheme: setting.eventTheme,
       eventDate: setting.eventDate,
       eventTime: setting.eventTime,
+      countdownTarget: setting.countdownTarget || '',
+      closeOnCountdownExpire: Boolean(setting.closeOnCountdownExpire),
+      posterShuffleInterval: Number(setting.posterShuffleInterval) || 4,
       venue: setting.venue,
       sectorName: setting.sectorName,
       logoUrl: setting.logoUrl,
@@ -142,6 +145,9 @@ exports.updateSettings = async (req, res) => {
       eventTheme,
       eventDate,
       eventTime,
+      countdownTarget,
+      closeOnCountdownExpire,
+      posterShuffleInterval,
       venue,
       sectorName,
       theme,
@@ -167,6 +173,16 @@ exports.updateSettings = async (req, res) => {
     if (eventTheme !== undefined) setting.eventTheme = eventTheme.trim();
     if (eventDate !== undefined) setting.eventDate = eventDate.trim();
     if (eventTime !== undefined) setting.eventTime = eventTime.trim();
+    if (countdownTarget !== undefined) setting.countdownTarget = String(countdownTarget || '').trim();
+    if (closeOnCountdownExpire !== undefined) {
+      setting.closeOnCountdownExpire = Boolean(closeOnCountdownExpire);
+    }
+    if (posterShuffleInterval !== undefined) {
+      const parsedInterval = Number(posterShuffleInterval);
+      if (Number.isFinite(parsedInterval)) {
+        setting.posterShuffleInterval = Math.min(30, Math.max(2, Math.round(parsedInterval)));
+      }
+    }
     if (venue !== undefined) setting.venue = venue.trim();
     if (sectorName !== undefined) setting.sectorName = sectorName.trim();
     if (theme !== undefined) setting.theme = theme;
