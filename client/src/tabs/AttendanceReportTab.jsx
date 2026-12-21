@@ -25,6 +25,7 @@ export default function AttendanceReportTab() {
   const [copiedUnit, setCopiedUnit] = useState(false);
   const [copiedFull, setCopiedFull] = useState(false);
   const [copiedRegistered, setCopiedRegistered] = useState(false);
+  const [copiedBulk, setCopiedBulk] = useState(false);
 
   const fetchStats = async () => {
     setLoading(true);
@@ -82,7 +83,7 @@ export default function AttendanceReportTab() {
     return text;
   };
 
-  // Format Registered-Only single sector report (NO Pending labels)
+  // Format Registered-Only single sector report (NO Ticket ID, NO Pending labels)
   const generateRegisteredOnlyUnitText = (unit) => {
     if (!unit) return '';
     const now = getTimestamp();
@@ -97,7 +98,7 @@ export default function AttendanceReportTab() {
     if (registeredList.length > 0) {
       text += `*REGISTERED LIST (${registeredList.length}):*\n`;
       registeredList.forEach((c, idx) => {
-        text += `${idx + 1}. ${c.name}${c.ticketId ? ` (${c.ticketId})` : ''}\n`;
+        text += `${idx + 1}. ${c.name}\n`;
       });
     } else {
       text += `_No registrations yet from this sector._\n`;
@@ -107,7 +108,7 @@ export default function AttendanceReportTab() {
     return text;
   };
 
-  // Format single sector attendance report (Full Attendance mode)
+  // Format single sector attendance report (NO Ticket ID)
   const generateUnitAttendanceText = (unit) => {
     if (!unit) return '';
     const now = getTimestamp();
@@ -121,26 +122,60 @@ export default function AttendanceReportTab() {
     if (unit.attendees && unit.attendees.length > 0) {
       text += `*ATTENDEES LIST (${unit.attendees.length}):*\n`;
       unit.attendees.forEach((c, idx) => {
-        const timeStr = c.checkInTime
-          ? new Date(c.checkInTime).toLocaleTimeString('en-IN', {
-              hour: '2-digit',
-              minute: '2-digit',
-            })
-          : '';
-        text += `${idx + 1}. ${c.name} (${c.ticketId})${timeStr ? ` - ${timeStr}` : ''}\n`;
+        text += `${idx + 1}. ${c.name}\n`;
       });
     } else {
       text += `_No attendees checked in yet from this sector._\n`;
     }
 
-    if (unit.absentees && unit.absentees.length > 0) {
-      text += `\n*PENDING CHECK-IN (${unit.absentees.length}):*\n`;
-      unit.absentees.forEach((c, idx) => {
-        text += `${idx + 1}. ${c.name} (${c.phone})\n`;
+    text += `\n_Generated via SSF Omessery Division Portal_`;
+    return text;
+  };
+
+  // Format ALL sectors combined into one readable bulk WhatsApp message (Names ONLY, NO Ticket ID)
+  const generateBulkAllSectorsText = () => {
+    if (!stats) return '';
+    const now = getTimestamp();
+    const isRegisteredMode = reportMode === 'registered';
+    const overallCount = isRegisteredMode
+      ? stats.totalRegistered || 0
+      : stats.totalAttended || 0;
+
+    let text = `*SSF OMESSERY DIVISION - ALL SECTORS ${
+      isRegisteredMode ? 'REGISTERED' : 'ATTENDANCE'
+    } REPORT*\n`;
+    text += `🌟 *Event:* ${settings.eventName || 'SSF OMESSERY DIVISION EVENT 2026'}\n`;
+    text += `👥 *Total ${isRegisteredMode ? 'Registered' : 'Attended'}:* ${overallCount}${
+      !isRegisteredMode ? ` / ${stats.totalRegistered || 0} (${stats.overallPercentage || 0}%)` : ''
+    }\n`;
+    text += `🕒 *Report Time:* ${now}\n`;
+    text += `━━━━━━━━━━━━━━━━━━━━━\n`;
+
+    if (stats.unitStats && stats.unitStats.length > 0) {
+      stats.unitStats.forEach((u) => {
+        const list = isRegisteredMode
+          ? getRegisteredCandidatesForUnit(u)
+          : u.attendees || [];
+        const countLabel = isRegisteredMode
+          ? `${list.length}`
+          : `${list.length} / ${u.total}`;
+
+        text += `\n📌 *${u.unitName}* (${countLabel})\n`;
+        if (list.length > 0) {
+          list.forEach((c, idx) => {
+            text += `${idx + 1}. ${c.name}\n`;
+          });
+        } else {
+          text += `_No ${isRegisteredMode ? 'registrations' : 'attendees'} yet_\n`;
+        }
       });
+    } else {
+      text += `\n_No sectors available._\n`;
     }
 
-    text += `\n_Generated via SSF Omessery Division Portal_`;
+    text += `\n━━━━━━━━━━━━━━━━━━━━━\n`;
+    text += `✅ *Overall Total:* ${overallCount}\n`;
+    text += `\n_Generated via SSF Omessery Division Official Portal_`;
     return text;
   };
 
@@ -180,6 +215,18 @@ export default function AttendanceReportTab() {
     navigator.clipboard.writeText(text);
     setCopiedRegistered(true);
     setTimeout(() => setCopiedRegistered(false), 2000);
+  };
+
+  const handleShareBulkAllSectorsWhatsApp = () => {
+    const text = generateBulkAllSectorsText();
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  };
+
+  const handleCopyBulkAllSectorsText = () => {
+    const text = generateBulkAllSectorsText();
+    navigator.clipboard.writeText(text);
+    setCopiedBulk(true);
+    setTimeout(() => setCopiedBulk(false), 2000);
   };
 
   const handleShareUnitWhatsApp = (unit) => {
@@ -387,6 +434,30 @@ export default function AttendanceReportTab() {
             )}
             <span>{copiedRegistered ? 'Copied!' : 'Generate / Copy Report'}</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleShareBulkAllSectorsWhatsApp}
+            className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-fuchsia-500 hover:bg-fuchsia-400 text-white rounded-xl text-xs font-bold shadow-md transition-all active:scale-95"
+            title="Share all sectors with attendee names in one WhatsApp message"
+          >
+            <Share2 className="w-4 h-4" />
+            <span>Share All Sectors (Bulk)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyBulkAllSectorsText}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2.5 bg-white/15 hover:bg-white/25 text-white rounded-xl text-xs font-semibold transition-all border border-white/15"
+            title="Copy combined all-sectors list (names only)"
+          >
+            {copiedBulk ? (
+              <Check className="w-4 h-4 text-emerald-300" />
+            ) : (
+              <Copy className="w-4 h-4" />
+            )}
+            <span>{copiedBulk ? 'Copied Bulk!' : 'Copy Bulk'}</span>
+          </button>
         </div>
       </div>
 
@@ -411,6 +482,15 @@ export default function AttendanceReportTab() {
             >
               <Share2 className="w-4 h-4" />
               <span>Share Full to WhatsApp</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleShareBulkAllSectorsWhatsApp}
+              className="inline-flex items-center space-x-1.5 px-4 py-2.5 bg-teal-400 hover:bg-teal-300 text-teal-950 rounded-xl text-xs font-bold shadow-md transition-all active:scale-95"
+            >
+              <Share2 className="w-4 h-4" />
+              <span>Share All Sectors (Bulk)</span>
             </button>
 
             <button
