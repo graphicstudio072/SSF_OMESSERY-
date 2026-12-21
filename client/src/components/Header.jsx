@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import DivisionTitle from './DivisionTitle';
+import SsfLogo from './SsfLogo';
 import {
   Calendar,
   MapPin,
@@ -120,7 +121,7 @@ export default function Header({
 
     return (
       <header className={`sticky top-0 z-40 backdrop-blur-md border-b transition-all ${t.bar}`}>
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="w-full px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between py-2.5 sm:py-3 gap-2.5 sm:gap-3 flex-nowrap">
             <div className="flex items-center space-x-2.5 sm:space-x-3 min-w-0 flex-1">
               {onToggleDrawer && (
@@ -128,28 +129,17 @@ export default function Header({
                   type="button"
                   onClick={onToggleDrawer}
                   aria-label="Open navigation menu"
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors touch-manipulation flex-shrink-0 ${t.menuBtn}`}
+                  className={`lg:hidden w-10 h-10 rounded-xl flex items-center justify-center border transition-colors touch-manipulation flex-shrink-0 ${t.menuBtn}`}
                 >
                   <Menu className="w-5 h-5" />
                 </button>
               )}
 
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-950 flex items-center justify-center text-white shadow-md shadow-emerald-950/40 ring-1 ring-white/20 overflow-hidden flex-shrink-0">
-                {settings.logoUrl ? (
-                  <img
-                    src={resolveImageUrl(settings.logoUrl)}
-                    alt="SSF Logo"
-                    className="w-full h-full object-contain p-0.5"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center justify-center font-black tracking-tighter leading-none">
-                    <span className="text-[11px] text-emerald-300 font-extrabold leading-none">SSF</span>
-                    <span className="text-[7px] text-emerald-100 tracking-wider font-semibold uppercase mt-0.5">
-                      Omessery
-                    </span>
-                  </div>
-                )}
-              </div>
+              <SsfLogo
+                className="w-10 h-10 rounded-xl shadow-md shadow-emerald-950/40 ring-1 ring-white/20"
+                fallbackBg="bg-gradient-to-br from-emerald-700 to-emerald-950"
+                alt="SSF Logo"
+              />
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center space-x-2 min-w-0">
@@ -239,22 +229,11 @@ export default function Header({
         <div className="flex items-center justify-between py-3 gap-3 flex-nowrap">
           {/* Left: Green-Teal SSF Emblem + Title & Malayalam/English Subtitle */}
           <div className="flex items-center space-x-3 min-w-0 flex-1">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-md shadow-teal-500/25 ring-1 ring-white/25 overflow-hidden flex-shrink-0">
-              {settings.logoUrl ? (
-                <img
-                  src={resolveImageUrl(settings.logoUrl)}
-                  alt="SSF Emblem"
-                  className="w-full h-full object-contain p-0.5"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center font-black tracking-tighter leading-none">
-                  <span className="text-[11px] text-white font-extrabold leading-none">SSF</span>
-                  <span className="text-[6px] text-teal-100 tracking-wider font-semibold uppercase mt-0.5">
-                    Omessery
-                  </span>
-                </div>
-              )}
-            </div>
+            <SsfLogo
+              className="w-10 h-10 rounded-xl shadow-md shadow-teal-500/25 ring-1 ring-white/25"
+              fallbackBg="bg-gradient-to-br from-emerald-500 to-teal-700"
+              alt="SSF Emblem"
+            />
 
             <div className="min-w-0 flex-1">
               <h1 className="text-sm sm:text-base font-extrabold text-white tracking-wide leading-tight truncate">

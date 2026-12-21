@@ -41,6 +41,12 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    logoScale: {
+      type: Number,
+      default: 1,
+      min: 1,
+      max: 1.8,
+    },
     posterUrl: {
       type: String,
       default: '',

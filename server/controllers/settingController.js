@@ -61,6 +61,7 @@ exports.getSettings = async (req, res) => {
       venue: setting.venue,
       sectorName: setting.sectorName,
       logoUrl: setting.logoUrl,
+      logoScale: setting.logoScale !== undefined ? setting.logoScale : 1,
       posterUrl: setting.posterUrl,
       theme: setting.theme || 'white-green',
       headingColor: setting.headingColor || '#111827',
@@ -119,6 +120,7 @@ exports.updateSettings = async (req, res) => {
       contactPhone,
       contactEmail,
       logoUrl,
+      logoScale,
       posterUrl,
     } = req.body;
 
@@ -167,6 +169,12 @@ exports.updateSettings = async (req, res) => {
     if (contactPhone !== undefined) setting.contactPhone = contactPhone.trim();
     if (contactEmail !== undefined) setting.contactEmail = contactEmail.trim();
     if (logoUrl !== undefined) setting.logoUrl = logoUrl.trim();
+    if (logoScale !== undefined) {
+      const parsedScale = Number(logoScale);
+      if (Number.isFinite(parsedScale)) {
+        setting.logoScale = Math.min(1.8, Math.max(1, parsedScale));
+      }
+    }
     if (posterUrl !== undefined) setting.posterUrl = posterUrl.trim();
 
     await setting.save();

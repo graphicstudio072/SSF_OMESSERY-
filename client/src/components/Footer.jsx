@@ -22,7 +22,7 @@ export default function Footer({ dark = false }) {
                 </span>
               </div>
               <p className="mt-1 text-purple-200/75">
-                IT&apos;S OUR LEGACY — SSF Omessery Division
+                Become Life • ജീവിതമാവുക
               </p>
             </div>
 

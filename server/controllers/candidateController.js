@@ -9,6 +9,7 @@ const ROLES = [
   'President',
   'General Secretary',
   'Executive Secretary',
+  'Executive',
   'QD',
   'GD',
   "Let's Smile",
@@ -252,17 +253,40 @@ exports.registerCandidate = async (req, res) => {
   }
 };
 
-// Fetch candidate by ticket ID (Public or Admin)
+// Fetch candidate by Ticket ID OR Mobile Number (Public or Admin)
 exports.getCandidateByTicket = async (req, res) => {
   try {
-    const { ticketId } = req.params;
-    const cleanId = extractTicketId(ticketId);
+    const rawQuery = decodeURIComponent(String(req.params.ticketId || '')).trim();
+    if (!rawQuery) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a Ticket ID or Mobile Number.',
+      });
+    }
 
-    const candidate = await Candidate.findOne({ ticketId: cleanId });
+    const cleanId = extractTicketId(rawQuery);
+    let candidate = await Candidate.findOne({ ticketId: cleanId });
+
+    // If not matched by Ticket ID, check normalized Mobile Number
+    if (!candidate) {
+      const digitsOnly = rawQuery.replace(/\D/g, '');
+      if (digitsOnly.length >= 10) {
+        const last10 = digitsOnly.slice(-10);
+        candidate = await Candidate.findOne({
+          $or: [
+            { phone: digitsOnly },
+            { phone: last10 },
+            { phone: `91${last10}` },
+            { phone: { $regex: `${last10}$` } },
+          ],
+        }).sort({ createdAt: -1 });
+      }
+    }
+
     if (!candidate) {
       return res.status(404).json({
         success: false,
-        message: `Ticket ID "${cleanId}" not found.`,
+        message: `No registration found matching "${rawQuery}". Please check your Ticket ID or 10-digit Mobile Number.`,
       });
     }
 

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import DivisionTitle from '../components/DivisionTitle';
+import SsfLogo from '../components/SsfLogo';
 import {
   apiUpdateSettings,
   apiUploadLogo,
@@ -89,6 +90,10 @@ export default function SettingsTab() {
     ...(settings.heroHeadingConfig || {}),
   });
   const [logoUrlInput, setLogoUrlInput] = useState('');
+  const [logoScale, setLogoScale] = useState(
+    settings.logoScale !== undefined ? Number(settings.logoScale) : 1
+  );
+  const [savingLogoScale, setSavingLogoScale] = useState(false);
 
   // PIN change state
   const [pinForm, setPinForm] = useState({ currentPin: '', newPin: '' });
@@ -115,6 +120,7 @@ export default function SettingsTab() {
       ...(settings.heroHeadingConfig || {}),
     });
     setDivisionTitleScale(settings.divisionTitleScale || 100);
+    setLogoScale(settings.logoScale !== undefined ? Number(settings.logoScale) : 1);
   }, [settings]);
 
   const handleChange = (e) => {
@@ -213,6 +219,27 @@ export default function SettingsTab() {
       setSettingsNotice({ type: 'error', text: err.message || 'Server error updating logo URL' });
     } finally {
       setUploadingLogo(false);
+    }
+  };
+
+  const handleSaveLogoScale = async () => {
+    setSavingLogoScale(true);
+    setSettingsNotice({ type: '', text: '' });
+    try {
+      const res = await apiUpdateSettings({ logoScale });
+      if (res.success) {
+        setSettingsNotice({
+          type: 'success',
+          text: 'Logo zoom scale saved across header, sidebar, and previews!',
+        });
+        await refreshSettings();
+      } else {
+        setSettingsNotice({ type: 'error', text: res.message || 'Failed to save logo zoom' });
+      }
+    } catch (err) {
+      setSettingsNotice({ type: 'error', text: err.message || 'Server error saving logo zoom' });
+    } finally {
+      setSavingLogoScale(false);
     }
   };
 
@@ -424,17 +451,12 @@ export default function SettingsTab() {
           </div>
 
           <div className="flex items-center space-x-4 pt-2">
-            <div className="w-20 h-20 rounded-2xl border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 overflow-hidden relative flex-shrink-0">
-              {settings.logoUrl ? (
-                <img
-                  src={resolveImageUrl(settings.logoUrl)}
-                  alt="Logo Preview"
-                  className="w-full h-full object-contain p-1"
-                />
-              ) : (
-                <span className="font-extrabold text-xs text-gray-400">SSF LOGO</span>
-              )}
-            </div>
+            <SsfLogo
+              className="w-20 h-20 rounded-2xl border border-gray-200 shadow-sm"
+              fallbackBg="bg-gray-100"
+              scale={logoScale}
+              alt="Logo Preview"
+            />
 
             <div className="space-y-2 flex-1 min-w-0">
               <input
@@ -496,6 +518,50 @@ export default function SettingsTab() {
               <p className="text-[10px] text-gray-400">PNG, JPG, SVG or WEBP (Max 5MB, saved in MongoDB)</p>
             </div>
           </div>
+
+          {/* Edge-to-edge Logo Zoom / Scale Slider */}
+          {settings.logoUrl && (
+            <div className="pt-3 border-t border-gray-100 space-y-2">
+              <div className="flex items-center justify-between text-[11px]">
+                <span className="font-semibold text-gray-700">
+                  Edge-to-Edge Logo Zoom
+                </span>
+                <span className="font-mono font-bold text-emerald-700">
+                  {Math.round(logoScale * 100)}%
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="range"
+                  min="1"
+                  max="1.6"
+                  step="0.05"
+                  value={logoScale}
+                  onChange={(e) => setLogoScale(Number(e.target.value))}
+                  className="flex-1 accent-emerald-700 cursor-pointer"
+                  aria-label="Logo zoom scale"
+                />
+                <button
+                  type="button"
+                  onClick={() => setLogoScale(1)}
+                  className="px-2 py-1 text-[10px] font-semibold bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveLogoScale}
+                  disabled={savingLogoScale}
+                  className="px-2.5 py-1 text-[10px] font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg disabled:opacity-50"
+                >
+                  {savingLogoScale ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+              <p className="text-[10px] text-gray-400">
+                Increase slightly (e.g. 115%–130%) if your logo image has built-in white margins.
+              </p>
+            </div>
+          )}
         </div>
 
         {/* Upload Event Poster Card */}

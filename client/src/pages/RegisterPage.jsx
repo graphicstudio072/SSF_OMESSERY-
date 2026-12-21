@@ -41,6 +41,7 @@ const ROLES = [
   'President',
   'General Secretary',
   'Executive Secretary',
+  'Executive',
   'QD',
   'GD',
   "Let's Smile",
@@ -541,7 +542,11 @@ export default function RegisterPage() {
     }
 
     if (field.id === 'role') {
-      const options = field.options?.length > 0 ? field.options : ROLES;
+      const baseOptions = field.options?.length > 0 ? field.options : ROLES;
+      const options =
+        registrationScope === 'division' && !baseOptions.includes('Executive')
+          ? ['Executive', ...baseOptions]
+          : baseOptions;
       return (
         <div key={field.id}>
           <label className={labelBaseClass}>
@@ -709,7 +714,7 @@ export default function RegisterPage() {
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Enter Ticket ID (e.g. SSF-OMY-100201)"
+              placeholder="Enter Ticket ID or Mobile Number"
               className={`w-full pl-3.5 pr-16 py-3 text-xs rounded-xl outline-none transition-all ${
                 darkTheme
                   ? 'bg-white/10 border border-white/20 text-white placeholder-purple-200/60 focus:bg-white/15 focus:border-cyan-300'
@@ -778,7 +783,7 @@ export default function RegisterPage() {
               darkTheme ? 'text-pink-300' : 'text-emerald-700'
             }`}
           >
-            {activeEvent ? activeEvent.title : "IT'S OUR LEGACY — SSF Omessery Division"}
+            {activeEvent ? activeEvent.title : 'Become Life • ജീവിതമാവുക'}
           </span>
           <h2
             style={isVisualMode && cardStyle.labelColor ? { color: cardStyle.labelColor } : undefined}

@@ -4,6 +4,7 @@ const DEFAULT_ROLES = [
   'President',
   'General Secretary',
   'Executive Secretary',
+  'Executive',
   'QD',
   'GD',
   "Let's Smile",

@@ -12,6 +12,7 @@ export const defaultSettings = {
   venue: 'Omessery, Kozhikode',
   sectorName: 'SSF OMESSERY DIVISION',
   logoUrl: '',
+  logoScale: 1,
   posterUrl: '',
   theme: 'white-green',
   headingColor: '#111827',
