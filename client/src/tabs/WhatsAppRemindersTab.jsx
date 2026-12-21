@@ -1,0 +1,430 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  apiGetWhatsAppStatus,
+  apiConnectWhatsApp,
+  apiLogoutWhatsApp,
+  apiSendWhatsAppReminders,
+  apiSendWhatsAppTest,
+  apiResetWhatsAppReminders,
+} from '../utils/api';
+import {
+  MessageSquare,
+  QrCode,
+  RefreshCw,
+  LogOut,
+  Send,
+  ShieldAlert,
+  CheckCircle2,
+  XCircle,
+  Loader2,
+  RotateCcw,
+  Clock,
+} from 'lucide-react';
+
+export default function WhatsAppRemindersTab() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [busyAction, setBusyAction] = useState('');
+  const [notice, setNotice] = useState({ type: '', text: '' });
+  const [testPhone, setTestPhone] = useState('');
+  const [testMessage, setTestMessage] = useState('');
+
+  const fetchStatus = useCallback(async () => {
+    try {
+      const res = await apiGetWhatsAppStatus();
+      if (res.success) {
+        setData(res);
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Failed to load WhatsApp status.' });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  // Poll automatically while connecting / displaying QR / sending reminders
+  useEffect(() => {
+    if (!data) return;
+    if (!['connecting', 'qr'].includes(data.status) && !data.isRunningJob) return;
+    const id = setInterval(fetchStatus, 3000);
+    return () => clearInterval(id);
+  }, [data, fetchStatus]);
+
+  const runAction = async (key, fn, successText) => {
+    setBusyAction(key);
+    setNotice({ type: '', text: '' });
+    try {
+      const res = await fn();
+      await fetchStatus();
+      if (successText) {
+        setNotice({
+          type: 'success',
+          text: typeof successText === 'function' ? successText(res) : successText,
+        });
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Action failed.' });
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  if (loading && !data) {
+    return (
+      <div className="p-12 text-center text-xs text-gray-400 flex items-center justify-center gap-2">
+        <Loader2 className="w-5 h-5 animate-spin text-emerald-600" />
+        <span>Loading WhatsApp reminder status...</span>
+      </div>
+    );
+  }
+
+  const statusBadgeMap = {
+    connected: { label: 'Connected', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+    qr: { label: 'Scan QR Code', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+    connecting: { label: 'Connecting...', cls: 'bg-blue-100 text-blue-800 border-blue-300' },
+    dependency_missing: {
+      label: 'Setup Required',
+      cls: 'bg-red-100 text-red-800 border-red-300',
+    },
+    error: { label: 'Error', cls: 'bg-red-100 text-red-800 border-red-300' },
+    disconnected: { label: 'Disconnected', cls: 'bg-gray-100 text-gray-700 border-gray-300' },
+  };
+  const badge = statusBadgeMap[data?.status] || statusBadgeMap.disconnected;
+
+  return (
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="pb-4 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-bold text-gray-900 flex items-center">
+            <MessageSquare className="w-5 h-5 mr-2 text-emerald-700" />
+            Automated 24-Hour WhatsApp Reminders
+          </h2>
+          <p className="text-xs text-gray-500 mt-0.5">
+            QR-linked personal WhatsApp (Baileys) with MongoDB-persisted session &amp; cron scheduler.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className={`px-3 py-1 rounded-full text-[11px] font-bold border ${badge.cls}`}>
+            {badge.label}
+          </span>
+          <button
+            type="button"
+            onClick={fetchStatus}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-semibold"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            <span>Refresh</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Notice */}
+      {notice.text && (
+        <div
+          className={`p-3.5 rounded-2xl text-xs flex items-center gap-2 border ${
+            notice.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          {notice.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 flex-shrink-0 text-emerald-600" />
+          ) : (
+            <XCircle className="w-4 h-4 flex-shrink-0 text-red-600" />
+          )}
+          <span>{notice.text}</span>
+        </div>
+      )}
+
+      {/* Last error / missing package alert */}
+      {data?.lastError && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
+          <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+          <span>{data.lastError}</span>
+        </div>
+      )}
+
+      {/* KPI Row */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        {[
+          { label: 'With Phone', val: data?.stats?.totalWithPhone || 0, cls: 'text-gray-900' },
+          { label: 'Reminders Sent', val: data?.stats?.sentCount || 0, cls: 'text-emerald-700' },
+          { label: 'Pending', val: data?.stats?.pendingCount || 0, cls: 'text-amber-700' },
+          { label: 'Failed (Max Retries)', val: data?.stats?.failedCount || 0, cls: 'text-red-700' },
+        ].map(({ label, val, cls }) => (
+          <div key={label} className="bg-gray-50 p-4 rounded-2xl border border-gray-200">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-gray-500 block">
+              {label}
+            </span>
+            <span className={`text-2xl font-extrabold mt-1 block ${cls}`}>{val}</span>
+          </div>
+        ))}
+      </div>
+
+      {/* Link QR & Manual Controls Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left: QR Code / Session Control */}
+        <div className="lg:col-span-5 bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+          <h3 className="text-sm font-bold text-gray-900 flex items-center gap-2">
+            <QrCode className="w-4 h-4 text-emerald-700" />
+            WhatsApp Session Link
+          </h3>
+
+          {data?.status === 'connected' ? (
+            <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-center space-y-2">
+              <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+              <p className="text-sm font-bold text-emerald-950">WhatsApp Connected</p>
+              {data.connectedPhone && (
+                <p className="text-xs font-mono text-emerald-800">+{data.connectedPhone}</p>
+              )}
+              <p className="text-[11px] text-emerald-700/85">
+                Session is saved in MongoDB and will auto-resume on server restart.
+              </p>
+              <button
+                type="button"
+                disabled={busyAction === 'logout'}
+                onClick={() =>
+                  runAction('logout', apiLogoutWhatsApp, 'WhatsApp session unlinked and cleared.')
+                }
+                className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-semibold disabled:opacity-50"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Disconnect &amp; Clear Session</span>
+              </button>
+            </div>
+          ) : data?.qrDataUrl ? (
+            <div className="text-center space-y-3">
+              <div className="inline-block p-3 bg-white rounded-2xl border-2 border-emerald-200 shadow-md">
+                <img
+                  src={data.qrDataUrl}
+                  alt="WhatsApp Link QR Code"
+                  className="w-56 h-56 mx-auto block"
+                />
+              </div>
+              <p className="text-xs text-gray-600">
+                Open WhatsApp → <strong>Linked Devices</strong> → <strong>Link a Device</strong> and scan this QR code.
+              </p>
+            </div>
+          ) : (
+            <div className="p-6 rounded-2xl bg-gray-50 border border-dashed border-gray-300 text-center space-y-3">
+              <QrCode className="w-10 h-10 text-gray-400 mx-auto" />
+              <p className="text-xs text-gray-500">
+                Click below to generate a QR code and link your WhatsApp account.
+              </p>
+              <button
+                type="button"
+                disabled={busyAction === 'connect'}
+                onClick={() => runAction('connect', apiConnectWhatsApp)}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
+              >
+                {busyAction === 'connect' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <QrCode className="w-4 h-4" />
+                )}
+                <span>Generate Link QR Code</span>
+              </button>
+            </div>
+          )}
+
+          {/* Scheduler Window Info */}
+          <div className="p-3 rounded-2xl bg-purple-50/70 border border-purple-200 text-xs space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-purple-900">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Cron Schedule: {data?.config?.cronSchedule || '*/20 * * * *'}</span>
+            </div>
+            <p className="text-[11px] text-purple-800">
+              {data?.eventTarget?.timestamp
+                ? `Next Event: ${new Date(data.eventTarget.timestamp).toLocaleString()} (${
+                    data.eventTarget.hoursUntilEvent
+                  }h remaining)`
+                : 'Set Event Date & Time in Logo, Theme & Posters settings.'}
+            </p>
+            <p className="text-[10px] text-purple-700/80">
+              Delay: {(data?.config?.minDelayMs || 3000) / 1000}–
+              {(data?.config?.maxDelayMs || 8000) / 1000}s random • Batch limit:{' '}
+              {data?.config?.batchLimit || 40}/run • Max retries: {data?.config?.maxRetries || 3}
+            </p>
+          </div>
+        </div>
+
+        {/* Right: Actions, Test Message & Anti-Ban Advice */}
+        <div className="lg:col-span-7 space-y-5">
+          {/* Manual Trigger & Reset */}
+          <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-gray-900">Reminder Actions</h3>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={busyAction === 'run' || data?.status !== 'connected'}
+                onClick={() =>
+                  runAction(
+                    'run',
+                    () => apiSendWhatsAppReminders(false),
+                    (res) =>
+                      res.result?.skipped
+                        ? `Skipped: ${res.result.reason}`
+                        : `Sent ${res.result.sentCount}, Failed ${res.result.failedCount}.`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Run 24h Check Now</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction === 'force' || data?.status !== 'connected'}
+                onClick={() =>
+                  runAction(
+                    'force',
+                    () => apiSendWhatsAppReminders(true),
+                    (res) =>
+                      res.result?.skipped
+                        ? `Skipped: ${res.result.reason}`
+                        : `Force send complete: ${res.result.sentCount} sent, ${res.result.failedCount} failed.`
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-violet-700 hover:bg-violet-800 text-white rounded-xl text-xs font-semibold disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Force Send Batch</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={busyAction === 'reset'}
+                onClick={() =>
+                  runAction(
+                    'reset',
+                    apiResetWhatsAppReminders,
+                    (res) => res.message || 'Reminder flags reset.'
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded-xl text-xs font-semibold disabled:opacity-40"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Reset Flags for New Event</span>
+              </button>
+            </div>
+
+            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-[11px] text-gray-600">
+              <strong className="text-gray-800 block mb-0.5">Active Message Template:</strong>
+              {data?.config?.template}
+            </div>
+          </div>
+
+          {/* Send Test Message */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!testPhone.trim()) return;
+              runAction(
+                'test',
+                () => apiSendWhatsAppTest(testPhone.trim(), testMessage.trim()),
+                (res) => res.message || 'Test message sent!'
+              );
+            }}
+            className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-3"
+          >
+            <h3 className="text-sm font-bold text-gray-900">Send Test Message</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="tel"
+                value={testPhone}
+                onChange={(e) => setTestPhone(e.target.value)}
+                placeholder="10-digit mobile number"
+                className="px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl outline-none focus:border-emerald-600"
+              />
+              <input
+                type="text"
+                value={testMessage}
+                onChange={(e) => setTestMessage(e.target.value)}
+                placeholder="Optional custom test message..."
+                className="px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl outline-none focus:border-emerald-600"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={busyAction === 'test' || data?.status !== 'connected' || !testPhone.trim()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-semibold disabled:opacity-40"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Send Test</span>
+            </button>
+          </form>
+
+          {/* Anti-Ban Safety Notes */}
+          <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200 text-[11px] text-amber-950 space-y-1">
+            <p className="font-bold flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4 text-amber-600" />
+              Anti-Ban &amp; Account Safety Recommendations
+            </p>
+            <ul className="list-disc pl-5 space-y-0.5 text-amber-900/90">
+              <li>Use a dedicated, warmed-up number rather than your primary personal WhatsApp.</li>
+              <li>Keep random delays enabled (3–8s minimum) and cap batches at 30–50 messages per cron run.</li>
+              <li>Only message delegates who explicitly registered and opted in for this event.</li>
+              <li>Avoid sending identical bursts at midnight; keep Render awake with a light uptime ping if using the free tier.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Logs */}
+      <div className="bg-white rounded-3xl border border-gray-200 overflow-hidden shadow-sm">
+        <div className="px-4 py-3 bg-gray-50 border-b border-gray-200 text-xs font-bold uppercase tracking-wider text-gray-700">
+          Recent Delivery Logs
+        </div>
+        {!data?.recentLogs || data.recentLogs.length === 0 ? (
+          <div className="p-8 text-center text-xs text-gray-400">
+            No WhatsApp reminders have been sent yet.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-gray-600">
+              <thead className="bg-gray-50/50 text-[10px] uppercase font-bold text-gray-600 border-b border-gray-200">
+                <tr>
+                  <th className="py-2.5 px-4">Delegate</th>
+                  <th className="py-2.5 px-4">Phone</th>
+                  <th className="py-2.5 px-4">Status</th>
+                  <th className="py-2.5 px-4">Time</th>
+                  <th className="py-2.5 px-4">Error / Note</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100">
+                {data.recentLogs.map((log) => (
+                  <tr key={log._id}>
+                    <td className="py-2.5 px-4 font-semibold text-gray-900">{log.name || '—'}</td>
+                    <td className="py-2.5 px-4 font-mono">{log.phone}</td>
+                    <td className="py-2.5 px-4">
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                          log.status === 'sent'
+                            ? 'bg-emerald-100 text-emerald-800'
+                            : 'bg-red-100 text-red-700'
+                        }`}
+                      >
+                        {log.status}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-4 whitespace-nowrap">
+                      {log.sentAt ? new Date(log.sentAt).toLocaleString() : '—'}
+                    </td>
+                    <td className="py-2.5 px-4 text-red-600">{log.error || 'Delivered'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

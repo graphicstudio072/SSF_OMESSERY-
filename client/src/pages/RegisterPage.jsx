@@ -851,16 +851,6 @@ export default function RegisterPage() {
         </div>
       ) : (
         <>
-          {/* Live Event Countdown Timer */}
-          <CountdownTimer
-            targetDate={activeEvent?.countdownTarget || settings.countdownTarget}
-            eventDate={activeEvent?.eventDate || settings.eventDate}
-            eventTime={activeEvent?.eventTime || settings.eventTime}
-            closeOnExpire={Boolean(settings.closeOnCountdownExpire)}
-            darkTheme={darkTheme}
-            onExpireChange={setCountdownExpired}
-          />
-
           {formSuccess && (
             <div
               className={`mt-4 p-3.5 rounded-2xl text-xs sm:text-sm flex items-start space-x-2 border ${
@@ -1196,7 +1186,17 @@ export default function RegisterPage() {
           </section>
 
           {/* Main Content Container */}
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6 relative z-10">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-5 sm:space-y-6 relative z-10">
+            {/* Live Event Countdown Timer (positioned between VENUE/Register Now cards and Poster) */}
+            <CountdownTimer
+              targetDate={activeEvent?.countdownTarget || settings.countdownTarget}
+              eventDate={activeEvent?.eventDate || settings.eventDate}
+              eventTime={activeEvent?.eventTime || settings.eventTime}
+              closeOnExpire={Boolean(settings.closeOnCountdownExpire)}
+              darkTheme={true}
+              onExpireChange={setCountdownExpired}
+            />
+
             {/* Featured Auto-Sliding Poster Carousel */}
             {!eventSlug && <PosterCarousel />}
 

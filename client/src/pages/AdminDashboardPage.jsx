@@ -15,6 +15,7 @@ const TicketTemplateTab = lazy(() => import('../tabs/TicketTemplateTab'));
 const BadgeTemplateTab = lazy(() => import('../tabs/BadgeTemplateTab'));
 const FormBuilderTab = lazy(() => import('../tabs/FormBuilderTab'));
 const EventsTab = lazy(() => import('../tabs/EventsTab'));
+const WhatsAppRemindersTab = lazy(() => import('../tabs/WhatsAppRemindersTab'));
 
 function TabSkeleton() {
   return (
@@ -52,6 +53,7 @@ import {
   ChevronDown,
   FolderKanban,
   Layers,
+  MessageSquare,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -163,6 +165,13 @@ export default function AdminDashboardPage() {
       label: 'Attendance & Reports',
       subtitle: 'Turnout & WhatsApp share',
       icon: BarChart3,
+    },
+    {
+      type: 'item',
+      id: 'whatsapp',
+      label: 'WhatsApp Reminders',
+      subtitle: 'QR link & 24h auto-send',
+      icon: MessageSquare,
     },
     {
       type: 'item',
@@ -445,6 +454,7 @@ export default function AdminDashboardPage() {
                 {activeTab === 'units' && <UnitsManagementTab />}
                 {activeTab === 'scanner' && <QrCheckInTab />}
                 {activeTab === 'reports' && <AttendanceReportTab />}
+                {activeTab === 'whatsapp' && <WhatsAppRemindersTab />}
                 {activeTab === 'candidates' && <CandidatesListTab />}
                 {activeTab === 'settings' && <SettingsTab />}
                 {activeTab === 'events' && <EventsTab />}

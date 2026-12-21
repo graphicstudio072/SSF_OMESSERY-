@@ -70,9 +70,9 @@ export default function CountdownTimer({
     return (
       <div
         role="status"
-        className={`mt-4 rounded-2xl p-3.5 border flex items-center justify-center gap-2 text-xs sm:text-sm font-bold ${
+        className={`w-full rounded-2xl p-3 border flex items-center justify-center gap-2 text-xs sm:text-sm font-bold ${
           darkTheme
-            ? 'bg-pink-500/15 border-pink-300/35 text-pink-100'
+            ? 'bg-pink-500/15 border-pink-300/35 text-pink-100 backdrop-blur-md'
             : 'bg-amber-50 border-amber-200 text-amber-900'
         }`}
       >
@@ -99,52 +99,54 @@ export default function CountdownTimer({
 
   return (
     <div
-      className={`mt-4 rounded-2xl p-3 sm:p-4 border ${
+      className={`w-full rounded-2xl px-3 py-2.5 sm:px-4 sm:py-3 border ${
         darkTheme
-          ? 'bg-white/[0.08] border-white/20 backdrop-blur-md'
+          ? 'bg-white/[0.08] border-white/20 backdrop-blur-md shadow-[0_8px_28px_-8px_rgba(15,4,34,0.65)]'
           : 'bg-emerald-50/70 border-emerald-200'
       }`}
       aria-live="off"
     >
-      <div className="flex items-center justify-center gap-1.5 mb-2.5">
-        <Timer className={`w-3.5 h-3.5 ${darkTheme ? 'text-cyan-300' : 'text-emerald-700'}`} />
-        <span
-          className={`text-[10px] font-bold uppercase tracking-[0.18em] ${
-            darkTheme ? 'text-purple-100/90' : 'text-emerald-800'
-          }`}
-        >
-          Event Starts In
-        </span>
-      </div>
-
-      <div className="grid grid-cols-4 gap-2 sm:gap-3">
-        {units.map(({ label, value }) => (
-          <div
-            key={label}
-            className={`rounded-xl py-2 px-1 text-center border ${
-              darkTheme
-                ? 'bg-[#1e0a36]/75 border-white/15 shadow-inner'
-                : 'bg-white border-emerald-100 shadow-sm'
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 sm:gap-4">
+        <div className="flex items-center justify-center sm:justify-start gap-1.5 flex-shrink-0">
+          <Timer className={`w-3.5 h-3.5 ${darkTheme ? 'text-cyan-300' : 'text-emerald-700'}`} />
+          <span
+            className={`text-[10px] sm:text-xs font-bold uppercase tracking-[0.18em] ${
+              darkTheme ? 'text-purple-100/90' : 'text-emerald-800'
             }`}
           >
-            <span
-              className={`font-mono font-black text-lg sm:text-2xl leading-none block ${
+            Event Starts In
+          </span>
+        </div>
+
+        <div className="grid grid-cols-4 gap-2 sm:gap-2.5 flex-1 sm:max-w-md">
+          {units.map(({ label, value }) => (
+            <div
+              key={label}
+              className={`rounded-xl py-1.5 px-1 text-center border ${
                 darkTheme
-                  ? 'bg-gradient-to-b from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent'
-                  : 'text-emerald-950'
+                  ? 'bg-[#1e0a36]/75 border-white/15 shadow-inner'
+                  : 'bg-white border-emerald-100 shadow-sm'
               }`}
             >
-              {value}
-            </span>
-            <span
-              className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider mt-1 block ${
-                darkTheme ? 'text-purple-200/75' : 'text-emerald-700'
-              }`}
-            >
-              {label}
-            </span>
-          </div>
-        ))}
+              <span
+                className={`font-mono font-black text-base sm:text-xl leading-none block ${
+                  darkTheme
+                    ? 'bg-gradient-to-b from-white via-cyan-100 to-pink-200 bg-clip-text text-transparent'
+                    : 'text-emerald-950'
+                }`}
+              >
+                {value}
+              </span>
+              <span
+                className={`text-[9px] font-bold uppercase tracking-wider mt-0.5 block ${
+                  darkTheme ? 'text-purple-200/75' : 'text-emerald-700'
+                }`}
+              >
+                {label}
+              </span>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

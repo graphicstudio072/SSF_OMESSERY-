@@ -202,3 +202,22 @@ export const apiCreateEvent = (body) =>
 export const apiUpdateEvent = (id, body) =>
   request(`/events/${id}`, { method: 'PUT', body: JSON.stringify(body) });
 export const apiDeleteEvent = (id) => request(`/events/${id}`, { method: 'DELETE' });
+
+// Automated 24-Hour WhatsApp Reminders (Baileys QR Session)
+export const apiGetWhatsAppStatus = () => request('/whatsapp/status');
+export const apiConnectWhatsApp = () =>
+  request('/whatsapp/connect', { method: 'POST' });
+export const apiLogoutWhatsApp = () =>
+  request('/whatsapp/logout', { method: 'POST' });
+export const apiSendWhatsAppReminders = (force = false) =>
+  request('/whatsapp/send-reminders', {
+    method: 'POST',
+    body: JSON.stringify({ force }),
+  });
+export const apiSendWhatsAppTest = (phone, message) =>
+  request('/whatsapp/test', {
+    method: 'POST',
+    body: JSON.stringify({ phone, message }),
+  });
+export const apiResetWhatsAppReminders = () =>
+  request('/whatsapp/reset-reminders', { method: 'POST' });

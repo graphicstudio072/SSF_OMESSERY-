@@ -96,6 +96,24 @@ const candidateSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.Mixed,
       default: {},
     },
+    // Automated 24-hour WhatsApp reminder tracking
+    reminderSent: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
+    reminderSentAt: {
+      type: Date,
+      default: null,
+    },
+    reminderAttempts: {
+      type: Number,
+      default: 0,
+    },
+    reminderLastError: {
+      type: String,
+      default: '',
+    },
   },
   { timestamps: true }
 );
