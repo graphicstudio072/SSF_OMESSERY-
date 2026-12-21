@@ -11,6 +11,7 @@ router.get('/', settingController.getSettings);
 router.put('/', authMiddleware, settingController.updateSettings);
 router.post('/upload-logo', authMiddleware, upload.single('logo'), settingController.uploadLogo);
 router.post('/upload-poster', authMiddleware, upload.single('poster'), settingController.uploadPoster);
+router.post('/upload-posters', authMiddleware, upload.array('posters', 10), settingController.uploadPosters);
 router.post('/upload-ticket-template', authMiddleware, upload.single('template'), settingController.uploadTicketTemplate);
 router.post('/upload-badge-template', authMiddleware, upload.single('template'), settingController.uploadBadgeTemplate);
 router.post('/upload-hero-heading', authMiddleware, upload.single('heroHeading'), settingController.uploadHeroHeading);

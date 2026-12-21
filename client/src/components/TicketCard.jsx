@@ -26,6 +26,14 @@ const getTransform = (align) => {
   return 'translate(0%, -50%)';
 };
 
+// Compute safe maxWidth (%) so dynamic text never clips or overflows past card edges
+const getMaxTextWidth = (x, align) => {
+  const safeX = Number.isFinite(Number(x)) ? Number(x) : 8;
+  if (align === 'right') return `${Math.max(12, safeX - 3)}%`;
+  if (align === 'center') return `${Math.max(12, Math.min(safeX - 3, 97 - safeX) * 2)}%`;
+  return `${Math.max(12, 97 - safeX)}%`;
+};
+
 const getPhotoBorderRadius = (shape) => {
   if (shape === 'circle') return '9999px';
   if (shape === 'square') return '0px';
@@ -116,19 +124,19 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
                   Name
                 </span>
-                <p className="text-base font-extrabold text-gray-900 truncate">{candidate.name}</p>
+                <p className="text-base font-extrabold text-gray-900 break-words leading-snug">{candidate.name}</p>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
                   Ticket Number
                 </span>
-                <p className="text-xs font-mono font-bold text-emerald-800">{candidate.ticketId}</p>
+                <p className="text-xs font-mono font-bold text-emerald-800 break-all">{candidate.ticketId}</p>
               </div>
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block">
                   SECTOR
                 </span>
-                <p className="text-xs font-semibold text-gray-700">{candidate.unit}</p>
+                <p className="text-xs font-semibold text-gray-700 break-words">{candidate.unit}</p>
               </div>
             </div>
           </div>
@@ -169,12 +177,16 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
           left: `${cfg.name.x}%`,
           top: `${cfg.name.y}%`,
           transform: getTransform(cfg.name.align),
+          maxWidth: getMaxTextWidth(cfg.name.x, cfg.name.align),
           fontSize: `${Math.max(8, cfg.name.fontSize * scale)}px`,
           color: cfg.name.color,
           fontWeight: cfg.name.fontWeight,
           textAlign: cfg.name.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
+          lineHeight: 1.18,
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+          boxSizing: 'border-box',
         }}
       >
         {candidate.name}
@@ -187,12 +199,16 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
           left: `${cfg.ticketId.x}%`,
           top: `${cfg.ticketId.y}%`,
           transform: getTransform(cfg.ticketId.align),
+          maxWidth: getMaxTextWidth(cfg.ticketId.x, cfg.ticketId.align),
           fontSize: `${Math.max(8, cfg.ticketId.fontSize * scale)}px`,
           color: cfg.ticketId.color,
           fontWeight: cfg.ticketId.fontWeight,
           textAlign: cfg.ticketId.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
+          lineHeight: 1.18,
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+          boxSizing: 'border-box',
         }}
         className="font-mono"
       >
@@ -206,12 +222,16 @@ export default function TicketCard({ candidate, id = 'printable-ticket' }) {
           left: `${cfg.unit.x}%`,
           top: `${cfg.unit.y}%`,
           transform: getTransform(cfg.unit.align),
+          maxWidth: getMaxTextWidth(cfg.unit.x, cfg.unit.align),
           fontSize: `${Math.max(8, cfg.unit.fontSize * scale)}px`,
           color: cfg.unit.color,
           fontWeight: cfg.unit.fontWeight,
           textAlign: cfg.unit.align,
-          lineHeight: 1.15,
-          whiteSpace: 'nowrap',
+          lineHeight: 1.18,
+          whiteSpace: 'normal',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
+          boxSizing: 'border-box',
         }}
       >
         {candidate.unit}

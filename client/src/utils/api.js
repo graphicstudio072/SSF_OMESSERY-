@@ -15,36 +15,85 @@ export const resolveImageUrl = (path) => {
   return `${base}${path.startsWith('/') ? path : '/' + path}`;
 };
 
-// Generic Fetch wrapper with JSON parsing and auth headers
+// Lightweight GET response cache + in-flight deduplication
+const getCache = new Map();
+const inFlightRequests = new Map();
+const CACHE_TTL_MS = 15000;
+const CACHEABLE_PATHS = new Set(['/settings', '/units', '/forms/active', '/candidates/roles']);
+
+export const invalidateApiCache = (prefix) => {
+  if (!prefix) {
+    getCache.clear();
+    return;
+  }
+  for (const key of getCache.keys()) {
+    if (key.startsWith(prefix)) getCache.delete(key);
+  }
+};
+
+// Generic Fetch wrapper with JSON parsing, auth headers, GET dedupe & short-lived cache
 async function request(endpoint, options = {}) {
-  const url = `${API_BASE}${endpoint}`;
-  const headers = { ...options.headers };
+  const method = (options.method || 'GET').toUpperCase();
+  const isCacheableGet = method === 'GET' && CACHEABLE_PATHS.has(endpoint);
 
-  const token = getAdminToken();
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
+  if (isCacheableGet) {
+    const cached = getCache.get(endpoint);
+    if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
+      return cached.data;
+    }
+    if (inFlightRequests.has(endpoint)) {
+      return inFlightRequests.get(endpoint);
+    }
+  } else if (method !== 'GET') {
+    // Invalidate cached GET entries on any mutation so UI stays fresh
+    getCache.clear();
   }
 
-  if (!(options.body instanceof FormData)) {
-    headers['Content-Type'] = 'application/json';
+  const exec = (async () => {
+    const url = `${API_BASE}${endpoint}`;
+    const headers = { ...options.headers };
+
+    const token = getAdminToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    if (!(options.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const response = await fetch(url, {
+      ...options,
+      headers,
+    });
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      const errorMsg = data.message || `Request failed with status ${response.status}`;
+      const err = new Error(errorMsg);
+      err.status = response.status;
+      err.data = data;
+      throw err;
+    }
+
+    if (isCacheableGet) {
+      getCache.set(endpoint, { data, ts: Date.now() });
+    }
+
+    return data;
+  })();
+
+  if (isCacheableGet) {
+    inFlightRequests.set(endpoint, exec);
+    try {
+      return await exec;
+    } finally {
+      inFlightRequests.delete(endpoint);
+    }
   }
 
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
-
-  const data = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    const errorMsg = data.message || `Request failed with status ${response.status}`;
-    const err = new Error(errorMsg);
-    err.status = response.status;
-    err.data = data;
-    throw err;
-  }
-
-  return data;
+  return exec;
 }
 
 // ================= API ENDPOINTS =================
@@ -62,6 +111,11 @@ export const apiUploadPoster = (file) => {
   const formData = new FormData();
   formData.append('poster', file);
   return request('/settings/upload-poster', { method: 'POST', body: formData });
+};
+export const apiUploadPosters = (files) => {
+  const formData = new FormData();
+  Array.from(files).forEach((file) => formData.append('posters', file));
+  return request('/settings/upload-posters', { method: 'POST', body: formData });
 };
 export const apiUploadTicketTemplate = (file) => {
   const formData = new FormData();

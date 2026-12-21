@@ -51,6 +51,18 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    posters: {
+      type: [
+        {
+          id: { type: String, required: true },
+          url: { type: String, required: true },
+          caption: { type: String, default: '', trim: true },
+          active: { type: Boolean, default: true },
+          order: { type: Number, default: 0 },
+        },
+      ],
+      default: [],
+    },
     theme: {
       type: String,
       default: 'dark',

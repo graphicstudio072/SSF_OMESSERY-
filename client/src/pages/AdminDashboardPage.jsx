@@ -1,18 +1,35 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense, lazy } from 'react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import PinModal from '../components/PinModal';
-import UnitsManagementTab from '../tabs/UnitsManagementTab';
-import QrCheckInTab from '../tabs/QrCheckInTab';
-import AttendanceReportTab from '../tabs/AttendanceReportTab';
-import CandidatesListTab from '../tabs/CandidatesListTab';
-import SettingsTab from '../tabs/SettingsTab';
-import TicketTemplateTab from '../tabs/TicketTemplateTab';
-import BadgeTemplateTab from '../tabs/BadgeTemplateTab';
-import FormBuilderTab from '../tabs/FormBuilderTab';
-import EventsTab from '../tabs/EventsTab';
 import DivisionTitle from '../components/DivisionTitle';
 import SsfLogo from '../components/SsfLogo';
+
+// Lazy-load heavy Admin sub-views so initial /admin paint is fast
+const UnitsManagementTab = lazy(() => import('../tabs/UnitsManagementTab'));
+const QrCheckInTab = lazy(() => import('../tabs/QrCheckInTab'));
+const AttendanceReportTab = lazy(() => import('../tabs/AttendanceReportTab'));
+const CandidatesListTab = lazy(() => import('../tabs/CandidatesListTab'));
+const SettingsTab = lazy(() => import('../tabs/SettingsTab'));
+const TicketTemplateTab = lazy(() => import('../tabs/TicketTemplateTab'));
+const BadgeTemplateTab = lazy(() => import('../tabs/BadgeTemplateTab'));
+const FormBuilderTab = lazy(() => import('../tabs/FormBuilderTab'));
+const EventsTab = lazy(() => import('../tabs/EventsTab'));
+
+function TabSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse py-4" aria-label="Loading section">
+      <div className="h-6 w-48 rounded-lg bg-purple-100/80" />
+      <div className="h-4 w-72 rounded bg-gray-100" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+        <div className="h-24 rounded-2xl bg-gray-100" />
+        <div className="h-24 rounded-2xl bg-gray-100" />
+        <div className="h-24 rounded-2xl bg-gray-100" />
+      </div>
+      <div className="h-56 rounded-2xl bg-gray-50 border border-gray-100" />
+    </div>
+  );
+}
 import { useSettings } from '../context/SettingsContext';
 import {
   apiVerifySession,
@@ -221,7 +238,7 @@ export default function AdminDashboardPage() {
     setDrawerOpen(false);
   };
 
-  const renderSidebarContent = (showCloseButton = false) => (
+  const renderSidebarContent = (showCloseButton = false, variant = 'desktop') => (
     <div className="h-full flex flex-col bg-gradient-to-b from-[#1e0a36] via-[#260e45] to-[#1a0730] text-white border-r border-white/10">
       {/* Sidebar Brand Header */}
       <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
@@ -305,6 +322,7 @@ export default function AdminDashboardPage() {
 
           const GroupIcon = entry.icon;
           const hasActiveChild = entry.children.some((child) => child.id === activeTab);
+          const groupPanelId = `sidebar-group-${variant}-${entry.key}`;
 
           return (
             <div key={entry.key} className="space-y-1">
@@ -312,7 +330,7 @@ export default function AdminDashboardPage() {
                 type="button"
                 onClick={entry.onToggle}
                 aria-expanded={entry.isOpen}
-                aria-controls={`sidebar-group-${entry.key}`}
+                aria-controls={groupPanelId}
                 className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-left transition-all touch-manipulation group ${
                   hasActiveChild
                     ? 'bg-white/15 text-white ring-1 ring-white/20'
@@ -343,40 +361,36 @@ export default function AdminDashboardPage() {
                 />
               </button>
 
-              <div
-                id={`sidebar-group-${entry.key}`}
-                className={`grid transition-all duration-200 ease-in-out ${
-                  entry.isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                }`}
-              >
-                <div className="overflow-hidden">
-                  <div className="pl-4 ml-4 border-l border-white/15 space-y-1 py-1">
-                    {entry.children.map((child) => {
-                      const ChildIcon = child.icon;
-                      const isChildActive = activeTab === child.id;
-                      return (
-                        <button
-                          key={child.id}
-                          type="button"
-                          onClick={() => handleSelectTab(child.id)}
-                          className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left transition-all touch-manipulation ${
-                            isChildActive
-                              ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-950/50 ring-1 ring-white/20'
-                              : 'text-purple-100/75 hover:bg-white/10 hover:text-white'
+              {entry.isOpen && (
+                <div
+                  id={groupPanelId}
+                  className="pl-3.5 ml-4 border-l border-white/20 space-y-1 py-1"
+                >
+                  {entry.children.map((child) => {
+                    const ChildIcon = child.icon;
+                    const isChildActive = activeTab === child.id;
+                    return (
+                      <button
+                        key={child.id}
+                        type="button"
+                        onClick={() => handleSelectTab(child.id)}
+                        className={`w-full flex items-center space-x-2.5 px-3 py-2 rounded-xl text-left transition-all touch-manipulation ${
+                          isChildActive
+                            ? 'bg-gradient-to-r from-violet-600 via-purple-600 to-fuchsia-600 text-white shadow-md shadow-purple-950/50 ring-1 ring-white/20'
+                            : 'text-purple-100/80 hover:bg-white/10 hover:text-white'
+                        }`}
+                      >
+                        <ChildIcon
+                          className={`w-3.5 h-3.5 flex-shrink-0 ${
+                            isChildActive ? 'text-white' : 'text-purple-300'
                           }`}
-                        >
-                          <ChildIcon
-                            className={`w-3.5 h-3.5 flex-shrink-0 ${
-                              isChildActive ? 'text-white' : 'text-purple-300'
-                            }`}
-                          />
-                          <span className="text-xs font-semibold truncate">{child.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
+                        />
+                        <span className="text-xs font-semibold truncate">{child.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
-              </div>
+              )}
             </div>
           );
         })}
@@ -416,7 +430,7 @@ export default function AdminDashboardPage() {
             drawerOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          {renderSidebarContent(true)}
+          {renderSidebarContent(true, 'mobile')}
         </aside>
       </div>
 
@@ -424,7 +438,7 @@ export default function AdminDashboardPage() {
       <div className="flex-1 flex w-full min-h-0">
         {/* Permanent Left Sidebar on Desktop/Laptop (>= 1024px) */}
         <aside className="hidden lg:block w-64 xl:w-72 flex-shrink-0 sticky top-[65px] h-[calc(100vh-65px)] shadow-xl shadow-purple-950/10 z-20">
-          {renderSidebarContent(false)}
+          {renderSidebarContent(false, 'desktop')}
         </aside>
 
         {/* Main Expanding Content Area */}
@@ -450,15 +464,17 @@ export default function AdminDashboardPage() {
 
             {/* Full-width Tab Content Card */}
             <div className="w-full bg-white rounded-3xl p-4 sm:p-6 lg:p-8 shadow-[0_8px_30px_-10px_rgba(88,28,135,0.12)] border border-purple-100 min-h-[540px]">
-              {activeTab === 'units' && <UnitsManagementTab />}
-              {activeTab === 'scanner' && <QrCheckInTab />}
-              {activeTab === 'reports' && <AttendanceReportTab />}
-              {activeTab === 'candidates' && <CandidatesListTab />}
-              {activeTab === 'settings' && <SettingsTab />}
-              {activeTab === 'events' && <EventsTab />}
-              {activeTab === 'form-builder' && <FormBuilderTab />}
-              {activeTab === 'ticket-template' && <TicketTemplateTab />}
-              {activeTab === 'badge-template' && <BadgeTemplateTab />}
+              <Suspense fallback={<TabSkeleton />}>
+                {activeTab === 'units' && <UnitsManagementTab />}
+                {activeTab === 'scanner' && <QrCheckInTab />}
+                {activeTab === 'reports' && <AttendanceReportTab />}
+                {activeTab === 'candidates' && <CandidatesListTab />}
+                {activeTab === 'settings' && <SettingsTab />}
+                {activeTab === 'events' && <EventsTab />}
+                {activeTab === 'form-builder' && <FormBuilderTab />}
+                {activeTab === 'ticket-template' && <TicketTemplateTab />}
+                {activeTab === 'badge-template' && <BadgeTemplateTab />}
+              </Suspense>
             </div>
           </main>
 

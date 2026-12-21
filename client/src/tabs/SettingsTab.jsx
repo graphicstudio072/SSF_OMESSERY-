@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import DivisionTitle from '../components/DivisionTitle';
 import SsfLogo from '../components/SsfLogo';
+import MultiPosterManager from '../components/MultiPosterManager';
+import { compressImageFile } from '../utils/imageCompress';
 import {
   apiUpdateSettings,
   apiUploadLogo,
@@ -181,7 +183,13 @@ export default function SettingsTab() {
     setSettingsNotice({ type: '', text: '' });
 
     try {
-      const res = await apiUploadLogo(file);
+      const optimized = await compressImageFile(file, {
+        maxWidth: 640,
+        maxHeight: 640,
+        quality: 0.86,
+        preferWebP: true,
+      });
+      const res = await apiUploadLogo(optimized);
       if (res.success) {
         setSettingsNotice({
           type: 'success',
@@ -564,72 +572,8 @@ export default function SettingsTab() {
           )}
         </div>
 
-        {/* Upload Event Poster Card */}
-        <div className="bg-white p-6 rounded-3xl border border-gray-200 shadow-sm space-y-4">
-          <div className="flex items-center space-x-2">
-            <div className="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center">
-              <Image className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-gray-900">Event Poster Image</h3>
-              <p className="text-[11px] text-gray-400">
-                Reflected on candidate registration & ticket passes
-              </p>
-            </div>
-          </div>
-
-          <div className="flex flex-col sm:flex-row sm:items-center gap-4 pt-2">
-            <div className="w-full sm:w-44 min-h-[96px] rounded-2xl border-2 border-dashed border-gray-300 flex items-center justify-center bg-gray-50 p-1.5 overflow-hidden relative flex-shrink-0">
-              {settings.posterUrl ? (
-                <img
-                  src={resolveImageUrl(settings.posterUrl)}
-                  alt="Poster Preview"
-                  className="w-auto h-auto max-w-full max-h-44 object-contain rounded-xl"
-                />
-              ) : (
-                <span className="text-[10px] text-gray-400 text-center px-2">No Poster</span>
-              )}
-            </div>
-
-            <div className="space-y-2 flex-1 min-w-0">
-              <input
-                type="file"
-                ref={posterInputRef}
-                onChange={handlePosterFileChange}
-                accept="image/*"
-                className="hidden"
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => posterInputRef.current?.click()}
-                  disabled={uploadingPoster}
-                  className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
-                >
-                  {uploadingPoster ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  ) : (
-                    <Upload className="w-3.5 h-3.5" />
-                  )}
-                  <span>{uploadingPoster ? 'Uploading...' : 'Upload Event Poster'}</span>
-                </button>
-
-                {settings.posterUrl && (
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveAsset('posterUrl', 'Event Poster')}
-                    className="inline-flex items-center space-x-1 px-2.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-xs font-semibold transition-all"
-                    title="Remove Poster"
-                  >
-                    <Trash2 className="w-3.5 h-3.5" />
-                    <span>Remove</span>
-                  </button>
-                )}
-              </div>
-              <p className="text-[10px] text-gray-400">Landscape or Portrait Banner (Max 5MB, saved in MongoDB)</p>
-            </div>
-          </div>
-        </div>
+        {/* Multi-Poster Carousel Manager */}
+        <MultiPosterManager onNotice={setSettingsNotice} />
       </div>
 
       {/* SECTION 1B: Hero Heading PNG Upload & Seamless Layout Controls */}

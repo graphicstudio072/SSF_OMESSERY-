@@ -41,6 +41,42 @@ const DEFAULT_HERO_HEADING_CONFIG = {
   blendMode: 'light-glow',
 };
 
+const crypto = require('crypto');
+
+const normalizePostersList = (setting) => {
+  const raw = Array.isArray(setting.posters) ? setting.posters : [];
+  if (raw.length > 0) {
+    return raw
+      .map((p, idx) => ({
+        id: p.id || `poster-${idx}`,
+        url: p.url || '',
+        caption: p.caption || '',
+        active: p.active !== false,
+        order: Number.isFinite(Number(p.order)) ? Number(p.order) : idx,
+      }))
+      .filter((p) => Boolean(p.url))
+      .sort((a, b) => a.order - b.order);
+  }
+  if (setting.posterUrl) {
+    return [
+      {
+        id: 'legacy-poster-0',
+        url: setting.posterUrl,
+        caption: '',
+        active: true,
+        order: 0,
+      },
+    ];
+  }
+  return [];
+};
+
+const syncPosterUrlFromList = (setting) => {
+  const sorted = (setting.posters || []).sort((a, b) => (a.order || 0) - (b.order || 0));
+  const firstActive = sorted.find((p) => p.active !== false && p.url);
+  setting.posterUrl = firstActive ? firstActive.url : '';
+};
+
 // Get public website & event settings (strips adminPin)
 exports.getSettings = async (req, res) => {
   try {
@@ -63,6 +99,7 @@ exports.getSettings = async (req, res) => {
       logoUrl: setting.logoUrl,
       logoScale: setting.logoScale !== undefined ? setting.logoScale : 1,
       posterUrl: setting.posterUrl,
+      posters: normalizePostersList(setting),
       theme: setting.theme || 'white-green',
       headingColor: setting.headingColor || '#111827',
       heroHeadingImageUrl: setting.heroHeadingImageUrl || '',
@@ -122,6 +159,7 @@ exports.updateSettings = async (req, res) => {
       logoUrl,
       logoScale,
       posterUrl,
+      posters,
     } = req.body;
 
     if (eventName !== undefined) setting.eventName = eventName.trim();
@@ -175,7 +213,27 @@ exports.updateSettings = async (req, res) => {
         setting.logoScale = Math.min(1.8, Math.max(1, parsedScale));
       }
     }
-    if (posterUrl !== undefined) setting.posterUrl = posterUrl.trim();
+    if (posterUrl !== undefined) {
+      setting.posterUrl = posterUrl.trim();
+      if (!posterUrl.trim() && posters === undefined) {
+        setting.posters = [];
+      }
+    }
+    if (Array.isArray(posters)) {
+      setting.posters = posters
+        .filter((p) => p && typeof p.url === 'string' && p.url.trim())
+        .map((p, idx) => ({
+          id:
+            typeof p.id === 'string' && p.id.trim()
+              ? p.id.trim()
+              : `poster-${Date.now()}-${idx}`,
+          url: p.url.trim(),
+          caption: typeof p.caption === 'string' ? p.caption.trim() : '',
+          active: p.active !== false,
+          order: idx,
+        }));
+      syncPosterUrlFromList(setting);
+    }
 
     await setting.save();
 
@@ -234,18 +292,70 @@ exports.uploadPoster = async (req, res) => {
 
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
-    setting.posterUrl = fileUrl;
+    const existing = normalizePostersList(setting);
+    const newItem = {
+      id: `poster-${Date.now()}-${crypto.randomBytes(3).toString('hex')}`,
+      url: fileUrl,
+      caption: '',
+      active: true,
+      order: existing.length,
+    };
+    setting.posters = [...existing, newItem];
+    syncPosterUrlFromList(setting);
     await setting.save();
 
     return res.status(200).json({
       success: true,
       message: 'Event Poster uploaded and saved persistently!',
-      posterUrl: fileUrl,
+      posterUrl: setting.posterUrl,
+      posters: normalizePostersList(setting),
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
       message: 'Failed to upload poster image',
+      error: error.message,
+    });
+  }
+};
+
+// Upload Multiple Event Posters at once (Admin protected - stored persistently in MongoDB)
+exports.uploadPosters = async (req, res) => {
+  try {
+    const files = Array.isArray(req.files) ? req.files : [];
+    if (files.length === 0) {
+      return res.status(400).json({ success: false, message: 'No poster images uploaded.' });
+    }
+
+    let setting = await Setting.findOne();
+    if (!setting) setting = new Setting();
+
+    const existing = normalizePostersList(setting);
+    const additions = files.map((file, idx) => {
+      const base64 = file.buffer.toString('base64');
+      return {
+        id: `poster-${Date.now()}-${idx}-${crypto.randomBytes(3).toString('hex')}`,
+        url: `data:${file.mimetype};base64,${base64}`,
+        caption: '',
+        active: true,
+        order: existing.length + idx,
+      };
+    });
+
+    setting.posters = [...existing, ...additions];
+    syncPosterUrlFromList(setting);
+    await setting.save();
+
+    return res.status(200).json({
+      success: true,
+      message: `${additions.length} poster(s) uploaded and saved!`,
+      posterUrl: setting.posterUrl,
+      posters: normalizePostersList(setting),
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to upload poster images',
       error: error.message,
     });
   }

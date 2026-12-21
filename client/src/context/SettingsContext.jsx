@@ -14,6 +14,7 @@ export const defaultSettings = {
   logoUrl: '',
   logoScale: 1,
   posterUrl: '',
+  posters: [],
   theme: 'white-green',
   headingColor: '#111827',
   heroHeadingImageUrl: '',

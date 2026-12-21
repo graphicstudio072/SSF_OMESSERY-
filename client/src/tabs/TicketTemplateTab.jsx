@@ -221,6 +221,14 @@ export default function TicketTemplateTab() {
     return 'translate(0%, -50%)';
   };
 
+  // Compute safe maxWidth (%) so preview text wraps cleanly inside the card bounds
+  const getMaxTextWidth = (x, align) => {
+    const safeX = Number.isFinite(Number(x)) ? Number(x) : 8;
+    if (align === 'right') return `${Math.max(12, safeX - 3)}%`;
+    if (align === 'center') return `${Math.max(12, Math.min(safeX - 3, 97 - safeX) * 2)}%`;
+    return `${Math.max(12, 97 - safeX)}%`;
+  };
+
   const activeCfg = config[selectedField];
 
   return (
@@ -367,12 +375,16 @@ export default function TicketTemplateTab() {
                     left: `${config.name.x}%`,
                     top: `${config.name.y}%`,
                     transform: getTransform(config.name.align),
+                    maxWidth: getMaxTextWidth(config.name.x, config.name.align),
                     fontSize: `${Math.max(8, config.name.fontSize * scale)}px`,
                     color: config.name.color,
                     fontWeight: config.name.fontWeight,
                     textAlign: config.name.align,
-                    lineHeight: 1.15,
-                    whiteSpace: 'nowrap',
+                    lineHeight: 1.18,
+                    whiteSpace: 'normal',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    boxSizing: 'border-box',
                   }}
                   className={`${
                     previewMode
@@ -395,12 +407,16 @@ export default function TicketTemplateTab() {
                     left: `${config.ticketId.x}%`,
                     top: `${config.ticketId.y}%`,
                     transform: getTransform(config.ticketId.align),
+                    maxWidth: getMaxTextWidth(config.ticketId.x, config.ticketId.align),
                     fontSize: `${Math.max(8, config.ticketId.fontSize * scale)}px`,
                     color: config.ticketId.color,
                     fontWeight: config.ticketId.fontWeight,
                     textAlign: config.ticketId.align,
-                    lineHeight: 1.15,
-                    whiteSpace: 'nowrap',
+                    lineHeight: 1.18,
+                    whiteSpace: 'normal',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    boxSizing: 'border-box',
                   }}
                   className={`font-mono ${
                     previewMode
@@ -423,12 +439,16 @@ export default function TicketTemplateTab() {
                     left: `${config.unit.x}%`,
                     top: `${config.unit.y}%`,
                     transform: getTransform(config.unit.align),
+                    maxWidth: getMaxTextWidth(config.unit.x, config.unit.align),
                     fontSize: `${Math.max(8, config.unit.fontSize * scale)}px`,
                     color: config.unit.color,
                     fontWeight: config.unit.fontWeight,
                     textAlign: config.unit.align,
-                    lineHeight: 1.15,
-                    whiteSpace: 'nowrap',
+                    lineHeight: 1.18,
+                    whiteSpace: 'normal',
+                    overflowWrap: 'anywhere',
+                    wordBreak: 'break-word',
+                    boxSizing: 'border-box',
                   }}
                   className={`${
                     previewMode

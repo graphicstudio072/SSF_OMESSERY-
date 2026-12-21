@@ -6,6 +6,7 @@ import TicketModal from '../components/TicketModal';
 import VisualFormLayout from '../components/VisualFormLayout';
 import PhotoCropModal from '../components/PhotoCropModal';
 import DivisionTitle from '../components/DivisionTitle';
+import PosterCarousel from '../components/PosterCarousel';
 import { useSettings } from '../context/SettingsContext';
 import {
   apiGetUnits,
@@ -1138,52 +1139,8 @@ export default function RegisterPage() {
 
           {/* Main Content Container */}
           <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6 relative z-10">
-            {/* Featured Poster Card */}
-            {!eventSlug && (
-              <div className="relative rounded-3xl p-3 sm:p-4 bg-gradient-to-br from-[#23063d]/95 via-[#320b57]/90 to-[#4a1060]/95 border border-white/20 shadow-[0_20px_50px_-10px_rgba(15,4,34,0.75)] overflow-hidden">
-                <div className="absolute -top-12 -right-12 w-44 h-44 rounded-full bg-pink-500/20 blur-2xl pointer-events-none" />
-                <div className="absolute -bottom-12 -left-12 w-44 h-44 rounded-full bg-purple-500/25 blur-2xl pointer-events-none" />
-
-                {settings.posterUrl ? (
-                  <div className="relative rounded-2xl overflow-hidden bg-black/25 border border-white/15">
-                    <img
-                      src={resolveImageUrl(settings.posterUrl)}
-                      alt="Event Poster"
-                      className="w-full h-auto max-h-[580px] object-contain mx-auto block"
-                    />
-                  </div>
-                ) : (
-                  /* Styled STUDENTS COUNCIL Artwork Fallback when no poster image is uploaded */
-                  <div className="relative rounded-2xl p-6 sm:p-10 bg-gradient-to-br from-[#1f0636] via-[#2f0c52] to-[#3f0e58] border border-white/15 text-center space-y-4 overflow-hidden">
-                    <div className="absolute top-4 right-4 w-24 h-24 rounded-full border border-pink-400/25 pointer-events-none" />
-                    <div className="absolute -bottom-6 -left-6 w-32 h-32 rounded-full border border-cyan-300/20 pointer-events-none" />
-
-                    <p className="text-[11px] sm:text-xs font-bold uppercase tracking-[0.22em] text-purple-200/90">
-                      04 December 2026 • Friday 3:00 PM • Omassery
-                    </p>
-                    <h3 className="text-3xl sm:text-5xl font-black uppercase tracking-wide text-[#ff7052] drop-shadow-[0_4px_18px_rgba(255,112,82,0.4)]">
-                      STUDENTS COUNCIL
-                    </h3>
-                    <p className="text-xs sm:text-sm font-semibold text-white/95">
-                      Talk: <span className="text-cyan-200">Muhammed Anas K.P</span>{' '}
-                      <span className="text-purple-200/80">(Secretary, SSF Kerala)</span>
-                    </p>
-                    <div className="pt-2 text-[11px] text-purple-200/75 flex flex-wrap items-center justify-center gap-3">
-                      <span>{settings.sectorName || 'SSF OMESSERY DIVISION'}</span>
-                      <span>•</span>
-                      <span>{settings.contactPhone || '+91 97400 00000'}</span>
-                    </div>
-                  </div>
-                )}
-
-                <div className="mt-2.5 px-1 flex items-center justify-between text-[11px] text-purple-200/85 font-semibold relative z-10">
-                  <span className="uppercase tracking-wider">Official Event Poster</span>
-                  <span className="text-pink-300">
-                    <DivisionTitle text={settings.sectorName || 'SSF OMESSERY DIVISION'} />
-                  </span>
-                </div>
-              </div>
-            )}
+            {/* Featured Auto-Sliding Poster Carousel */}
+            {!eventSlug && <PosterCarousel />}
 
             {/* Registration & Lookup Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
