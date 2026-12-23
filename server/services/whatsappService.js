@@ -914,11 +914,15 @@ async function runReminderCheck({ force = false } = {}) {
   isRunningJob = true;
   let sentCount = 0;
   let failedCount = 0;
+  const errors = [];
 
   try {
     const pendingCandidates = await Candidate.find({
       reminderSent: { $ne: true },
-      reminderAttempts: { $lt: MAX_RETRIES },
+      $or: [
+        { reminderAttempts: { $lt: MAX_RETRIES } },
+        { reminderAttempts: { $exists: false } },
+      ],
       phone: { $exists: true, $ne: '' },
     })
       .sort({ createdAt: 1 })
@@ -967,6 +971,13 @@ async function runReminderCheck({ force = false } = {}) {
         });
 
         failedCount += 1;
+        if (errors.length < 5) {
+          errors.push({
+            name: candidate.name || 'Delegate',
+            phone: candidate.phone,
+            error: err.message || 'Send failed',
+          });
+        }
       }
 
       if (i < pendingCandidates.length - 1) {
@@ -979,6 +990,7 @@ async function runReminderCheck({ force = false } = {}) {
       processed: pendingCandidates.length,
       sentCount,
       failedCount,
+      errors,
     };
   } finally {
     isRunningJob = false;
@@ -992,7 +1004,10 @@ async function getStatus() {
       Candidate.countDocuments({ reminderSent: true }),
       Candidate.countDocuments({
         reminderSent: { $ne: true },
-        reminderAttempts: { $lt: MAX_RETRIES },
+        $or: [
+          { reminderAttempts: { $lt: MAX_RETRIES } },
+          { reminderAttempts: { $exists: false } },
+        ],
         phone: { $exists: true, $ne: '' },
       }),
       Candidate.countDocuments({

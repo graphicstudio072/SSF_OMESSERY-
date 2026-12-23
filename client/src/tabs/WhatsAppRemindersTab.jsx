@@ -482,10 +482,13 @@ export default function WhatsAppRemindersTab() {
                   runAction(
                     'run',
                     () => apiSendWhatsAppReminders(false),
-                    (res) =>
-                      res.result?.skipped
-                        ? `Skipped: ${res.result.reason}`
-                        : `Sent ${res.result.sentCount}, Failed ${res.result.failedCount}.`
+                    (res) => {
+                      if (res.result?.skipped) return `Skipped: ${res.result.reason}`;
+                      const firstErr = res.result?.errors?.[0]?.error;
+                      return `Sent ${res.result.sentCount}, Failed ${res.result.failedCount}.${
+                        firstErr ? ` Last error: ${firstErr}` : ''
+                      }`;
+                    }
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-xs font-bold disabled:opacity-40"
@@ -501,10 +504,13 @@ export default function WhatsAppRemindersTab() {
                   runAction(
                     'force',
                     () => apiSendWhatsAppReminders(true),
-                    (res) =>
-                      res.result?.skipped
-                        ? `Skipped: ${res.result.reason}`
-                        : `Force send complete: ${res.result.sentCount} sent, ${res.result.failedCount} failed.`
+                    (res) => {
+                      if (res.result?.skipped) return `Skipped: ${res.result.reason}`;
+                      const firstErr = res.result?.errors?.[0]?.error;
+                      return `Force send complete: ${res.result.sentCount} sent, ${res.result.failedCount} failed.${
+                        firstErr ? ` Reason: ${firstErr}` : ''
+                      }`;
+                    }
                   )
                 }
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-violet-700 hover:bg-violet-800 text-white rounded-xl text-xs font-semibold disabled:opacity-40"
