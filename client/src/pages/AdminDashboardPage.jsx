@@ -168,17 +168,17 @@ export default function AdminDashboardPage() {
     },
     {
       type: 'item',
-      id: 'whatsapp',
-      label: 'WhatsApp Reminders',
-      subtitle: 'QR link & 24h auto-send',
-      icon: MessageSquare,
-    },
-    {
-      type: 'item',
       id: 'candidates',
       label: 'Candidate Roster',
       subtitle: 'Delegates, badges & export',
       icon: Users,
+    },
+    {
+      type: 'item',
+      id: 'whatsapp',
+      label: 'WhatsApp Reminders',
+      subtitle: 'QR link & 24h auto-send',
+      icon: MessageSquare,
     },
     {
       type: 'group',
