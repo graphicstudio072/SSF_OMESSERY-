@@ -108,12 +108,70 @@ function randomDelayMs() {
   return Math.floor(min + Math.random() * (max - min + 1));
 }
 
-function formatJid(rawPhone) {
-  const digits = String(rawPhone || '').replace(/\D/g, '');
+/**
+ * Normalize raw phone input into digits suitable for WhatsApp JID.
+ * - Strips spaces, +, dashes, parentheses, and any non-digits
+ * - Strips international prefix "00" or leading "0" (e.g. 09876543210 -> 9876543210)
+ * - Prepends default country code (91) for 10-digit Indian numbers
+ */
+function normalizePhoneDigits(rawPhone) {
+  let digits = String(rawPhone || '').replace(/\D/g, '');
   if (!digits) return '';
-  const normalized =
-    digits.length === 10 ? `${DEFAULT_COUNTRY_CODE}${digits}` : digits;
-  return `${normalized}@s.whatsapp.net`;
+
+  // Remove international exit prefix 00
+  if (digits.startsWith('00')) {
+    digits = digits.slice(2);
+  }
+
+  // Strip leading trunk zero(s) on local numbers (e.g. 09876543210 -> 9876543210)
+  while (digits.length > 10 && digits.startsWith('0')) {
+    digits = digits.slice(1);
+  }
+
+  if (digits.length === 10) {
+    digits = `${DEFAULT_COUNTRY_CODE}${digits}`;
+  }
+
+  // Reject clearly invalid lengths (E.164 is 8..15 digits; Indian mobile with 91 is 12)
+  if (digits.length < 10 || digits.length > 15) {
+    return '';
+  }
+
+  return digits;
+}
+
+function formatJid(rawPhone) {
+  const digits = normalizePhoneDigits(rawPhone);
+  if (!digits) return '';
+  return `${digits}@s.whatsapp.net`;
+}
+
+function extractBaileysErrorDetails(err, jid = '') {
+  const statusCode =
+    err?.output?.statusCode ??
+    err?.statusCode ??
+    err?.data?.status ??
+    null;
+  const boomError = err?.output?.payload?.error || '';
+  const boomMessage = err?.output?.payload?.message || '';
+  const rawMessage = err?.message || 'Unknown WhatsApp send error';
+  const reason = boomMessage || rawMessage;
+
+  return {
+    message: rawMessage,
+    reason,
+    statusCode,
+    boomError,
+    jid,
+    details: [
+      statusCode ? `HTTP/WA ${statusCode}` : null,
+      boomError && boomError !== reason ? boomError : null,
+      reason,
+      jid ? `target: ${jid}` : null,
+    ]
+      .filter(Boolean)
+      .join(' • '),
+  };
 }
 
 function resolveEventTimestamp(setting) {
@@ -632,31 +690,135 @@ async function logoutWhatsApp() {
 
 async function sendTextMessage(rawPhone, text, attachment = null) {
   if (status !== 'connected' || !sock) {
-    throw new Error('WhatsApp is not connected. Please link via QR code first.');
+    const err = new Error('WhatsApp is not connected. Please link via QR code first.');
+    err.statusCode = 400;
+    throw err;
   }
-  const jid = formatJid(rawPhone);
-  if (!jid) {
-    throw new Error('Invalid recipient phone number.');
+
+  const normalizedDigits = normalizePhoneDigits(rawPhone);
+  if (!normalizedDigits) {
+    const err = new Error(
+      `Invalid phone number "${rawPhone}". Enter a valid 10-digit Indian mobile number (e.g., 9876543210).`
+    );
+    err.statusCode = 400;
+    throw err;
   }
-  if (attachment && attachment.buffer) {
-    if (attachment.kind === 'document') {
-      await sock.sendMessage(jid, {
-        document: attachment.buffer,
-        mimetype: attachment.mimetype || 'application/pdf',
-        fileName: attachment.fileName || 'ticket.pdf',
-        caption: text,
-      });
-    } else {
-      await sock.sendMessage(jid, {
-        image: attachment.buffer,
-        mimetype: attachment.mimetype || 'image/png',
-        caption: text,
-      });
+
+  const cleanText = typeof text === 'string' ? text.trim() : '';
+  if (!cleanText && !(attachment && attachment.buffer?.length)) {
+    const err = new Error('Message text cannot be empty.');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Default strictly to <number>@s.whatsapp.net (never send to malformed numbers or LIDs)
+  let targetJid = `${normalizedDigits}@s.whatsapp.net`;
+
+  // Verify WhatsApp registration via onWhatsApp() when supported
+  if (typeof sock.onWhatsApp === 'function') {
+    try {
+      const results = await sock.onWhatsApp(normalizedDigits);
+      const match = Array.isArray(results) ? results[0] : null;
+      if (match && match.exists === false) {
+        const err = new Error(
+          `The number +${normalizedDigits} is not registered on WhatsApp.`
+        );
+        err.statusCode = 400;
+        err.jid = targetJid;
+        throw err;
+      }
+      // Prefer returned phone JID only if it is @s.whatsapp.net (ignore @lid)
+      if (match?.jid && match.jid.endsWith('@s.whatsapp.net')) {
+        targetJid = match.jid;
+      }
+    } catch (lookupErr) {
+      // Re-throw explicit "not registered" validation errors
+      if (lookupErr.statusCode === 400) throw lookupErr;
+      console.warn(
+        `[WhatsApp] onWhatsApp lookup warning for +${normalizedDigits}:`,
+        lookupErr.message
+      );
     }
-    return { jid, attached: true, kind: attachment.kind };
   }
-  await sock.sendMessage(jid, { text });
-  return { jid, attached: false, kind: 'text' };
+
+  // Validate media buffer before attempting image/document send
+  const hasValidAttachment = Boolean(
+    attachment &&
+      Buffer.isBuffer(attachment.buffer) &&
+      attachment.buffer.length > 0
+  );
+
+  if (hasValidAttachment) {
+    try {
+      if (attachment.kind === 'document') {
+        await sock.sendMessage(targetJid, {
+          document: attachment.buffer,
+          mimetype: attachment.mimetype || 'application/pdf',
+          fileName: attachment.fileName || 'ticket.pdf',
+          caption: cleanText || undefined,
+        });
+      } else {
+        await sock.sendMessage(targetJid, {
+          image: attachment.buffer,
+          mimetype: attachment.mimetype || 'image/png',
+          caption: cleanText || undefined,
+        });
+      }
+      return {
+        jid: targetJid,
+        normalizedPhone: `+${normalizedDigits}`,
+        attached: true,
+        kind: attachment.kind,
+        fallbackUsed: false,
+      };
+    } catch (mediaErr) {
+      const mediaDetails = extractBaileysErrorDetails(mediaErr, targetJid);
+      console.warn(
+        `[WhatsApp] Media send failed (${mediaDetails.details}). Falling back to text-only.`
+      );
+      if (!cleanText) {
+        const enriched = new Error(`Media send failed: ${mediaDetails.details}`);
+        enriched.details = mediaDetails;
+        throw enriched;
+      }
+      // Safe fallback to text-only so the attendee still receives the reminder
+      try {
+        await sock.sendMessage(targetJid, { text: cleanText });
+        return {
+          jid: targetJid,
+          normalizedPhone: `+${normalizedDigits}`,
+          attached: false,
+          kind: 'text',
+          fallbackUsed: true,
+          mediaError: mediaDetails.details,
+        };
+      } catch (textErr) {
+        const textDetails = extractBaileysErrorDetails(textErr, targetJid);
+        console.error('[WhatsApp] Fallback text send failed:', textDetails);
+        const enriched = new Error(textDetails.details);
+        enriched.details = textDetails;
+        throw enriched;
+      }
+    }
+  }
+
+  try {
+    await sock.sendMessage(targetJid, { text: cleanText });
+    return {
+      jid: targetJid,
+      normalizedPhone: `+${normalizedDigits}`,
+      attached: false,
+      kind: 'text',
+      fallbackUsed: false,
+    };
+  } catch (err) {
+    const errDetails = extractBaileysErrorDetails(err, targetJid);
+    console.error('[WhatsApp] sendMessage failed:', errDetails);
+    const enriched = new Error(errDetails.details);
+    enriched.details = errDetails;
+    enriched.statusCode = errDetails.statusCode;
+    throw enriched;
+  }
 }
 
 async function runReminderCheck({ force = false } = {}) {
@@ -832,6 +994,8 @@ async function getStatus() {
 module.exports = {
   DEFAULT_TEMPLATE,
   DEFAULT_ENABLED_VARIABLES,
+  normalizePhoneDigits,
+  formatJid,
   getReminderConfigFromSetting,
   buildReminderMessage,
   resolveCandidateTicketAttachment,

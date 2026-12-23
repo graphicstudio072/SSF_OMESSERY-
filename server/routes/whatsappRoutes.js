@@ -141,16 +141,21 @@ router.put('/template', async (req, res) => {
 router.post('/test', async (req, res) => {
   try {
     const { phone, message, attachTicket, includeTicketId, template } = req.body || {};
-    if (!phone) {
-      return res.status(400).json({ success: false, message: 'Phone number is required.' });
+    const rawPhone = typeof phone === 'string' ? phone.trim() : String(phone || '').trim();
+    if (!rawPhone) {
+      return res.status(400).json({
+        success: false,
+        message: 'Phone number is required. Enter a valid 10-digit mobile number.',
+      });
     }
+
     const setting = await Setting.findOne().lean();
     const savedCfg = getReminderConfigFromSetting(setting);
     const sampleCandidate = {
       name: 'Sample Delegate',
       ticketId: 'SSF-OMY-100201',
       unit: 'Omessery',
-      phone: String(phone).trim(),
+      phone: rawPhone,
     };
 
     const effectiveCfg = {
@@ -160,25 +165,46 @@ router.post('/test', async (req, res) => {
       ...(attachTicket !== undefined ? { attachTicket: Boolean(attachTicket) } : {}),
     };
 
-    const text =
-      (message && String(message).trim()) ||
-      buildReminderMessage(sampleCandidate, setting, effectiveCfg);
+    const customMsg = typeof message === 'string' ? message.trim() : '';
+    const text = customMsg || buildReminderMessage(sampleCandidate, setting, effectiveCfg);
 
     const attachment = effectiveCfg.attachTicket
       ? await resolveCandidateTicketAttachment(sampleCandidate, setting)
       : null;
 
-    const sendRes = await sendTextMessage(phone, text, attachment);
+    const sendRes = await sendTextMessage(rawPhone, text, attachment);
     const targetJid = typeof sendRes === 'string' ? sendRes : sendRes.jid;
     const attached = typeof sendRes === 'object' ? Boolean(sendRes.attached) : false;
+    const fallbackUsed = typeof sendRes === 'object' ? Boolean(sendRes.fallbackUsed) : false;
+
+    let msg = `Test message sent to ${targetJid}`;
+    if (attached) {
+      msg += ' (with ticket attached).';
+    } else if (fallbackUsed) {
+      msg += ` (text only — media attachment failed: ${sendRes.mediaError}).`;
+    } else {
+      msg += ' (text only).';
+    }
 
     return res.status(200).json({
       success: true,
+      jid: targetJid,
       attached,
-      message: `Test message sent to ${targetJid}${attached ? ' (with ticket attached)' : ' (text only)'}.`,
+      fallbackUsed,
+      message: msg,
     });
   } catch (err) {
-    return res.status(400).json({ success: false, message: err.message });
+    console.error('[WhatsApp /test error]', {
+      message: err.message,
+      details: err.details || null,
+      statusCode: err.statusCode || null,
+    });
+    const httpStatus = err.statusCode === 400 ? 400 : 500;
+    return res.status(httpStatus).json({
+      success: false,
+      message: err.message || 'Failed to send WhatsApp test message.',
+      errorDetails: err.details || null,
+    });
   }
 });
 
