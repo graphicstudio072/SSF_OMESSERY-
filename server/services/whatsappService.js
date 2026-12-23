@@ -688,10 +688,40 @@ async function logoutWhatsApp() {
   return getStatus();
 }
 
+function isSocketReady(targetSock) {
+  if (!targetSock || status !== 'connected' || isConnecting) return false;
+  if (!targetSock.user?.id) return false;
+  // Baileys v6 exposes ws.isOpen (boolean) or ws.readyState (1 = OPEN)
+  if (targetSock.ws) {
+    if (typeof targetSock.ws.isOpen === 'boolean' && !targetSock.ws.isOpen) {
+      return false;
+    }
+    if (typeof targetSock.ws.readyState === 'number' && targetSock.ws.readyState !== 1) {
+      return false;
+    }
+  }
+  return true;
+}
+
+const MAX_CAPTION_LEN = 1024;
+function clampCaption(text) {
+  if (!text) return undefined;
+  return text.length > MAX_CAPTION_LEN ? `${text.slice(0, MAX_CAPTION_LEN - 3)}...` : text;
+}
+
 async function sendTextMessage(rawPhone, text, attachment = null) {
-  if (status !== 'connected' || !sock) {
-    const err = new Error('WhatsApp is not connected. Please link via QR code first.');
-    err.statusCode = 400;
+  if (isConnecting || status === 'connecting') {
+    const err = new Error('WhatsApp session is currently reconnecting. Please wait a few seconds and retry.');
+    err.statusCode = 409;
+    throw err;
+  }
+
+  const activeSock = sock;
+  if (!isSocketReady(activeSock)) {
+    const err = new Error(
+      'WhatsApp socket is not ready or connection closed. Please wait or relink via QR code.'
+    );
+    err.statusCode = 503;
     throw err;
   }
 
@@ -705,7 +735,13 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
   }
 
   const cleanText = typeof text === 'string' ? text.trim() : '';
-  if (!cleanText && !(attachment && attachment.buffer?.length)) {
+  const hasValidAttachment = Boolean(
+    attachment &&
+      Buffer.isBuffer(attachment.buffer) &&
+      attachment.buffer.length > 0
+  );
+
+  if (!cleanText && !hasValidAttachment) {
     const err = new Error('Message text cannot be empty.');
     err.statusCode = 400;
     throw err;
@@ -715,9 +751,9 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
   let targetJid = `${normalizedDigits}@s.whatsapp.net`;
 
   // Verify WhatsApp registration via onWhatsApp() when supported
-  if (typeof sock.onWhatsApp === 'function') {
+  if (typeof activeSock.onWhatsApp === 'function') {
     try {
-      const results = await sock.onWhatsApp(normalizedDigits);
+      const results = await activeSock.onWhatsApp(normalizedDigits);
       const match = Array.isArray(results) ? results[0] : null;
       if (match && match.exists === false) {
         const err = new Error(
@@ -732,7 +768,6 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
         targetJid = match.jid;
       }
     } catch (lookupErr) {
-      // Re-throw explicit "not registered" validation errors
       if (lookupErr.statusCode === 400) throw lookupErr;
       console.warn(
         `[WhatsApp] onWhatsApp lookup warning for +${normalizedDigits}:`,
@@ -741,27 +776,42 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
     }
   }
 
-  // Validate media buffer before attempting image/document send
-  const hasValidAttachment = Boolean(
-    attachment &&
-      Buffer.isBuffer(attachment.buffer) &&
-      attachment.buffer.length > 0
-  );
+  // Re-verify socket is still open after async lookup
+  if (sock !== activeSock || !isSocketReady(activeSock)) {
+    const err = new Error('WhatsApp connection closed before sending. Please retry shortly.');
+    err.statusCode = 503;
+    throw err;
+  }
+
+  const safeCaption = clampCaption(cleanText);
 
   if (hasValidAttachment) {
     try {
+      const safeMime =
+        typeof attachment.mimetype === 'string' && attachment.mimetype.includes('/')
+          ? attachment.mimetype
+          : attachment.kind === 'document'
+          ? 'application/pdf'
+          : 'image/png';
+      const safeFileName =
+        typeof attachment.fileName === 'string' && attachment.fileName.trim()
+          ? attachment.fileName.trim()
+          : attachment.kind === 'document'
+          ? 'ticket.pdf'
+          : 'ticket.png';
+
       if (attachment.kind === 'document') {
-        await sock.sendMessage(targetJid, {
+        await activeSock.sendMessage(targetJid, {
           document: attachment.buffer,
-          mimetype: attachment.mimetype || 'application/pdf',
-          fileName: attachment.fileName || 'ticket.pdf',
-          caption: cleanText || undefined,
+          mimetype: safeMime,
+          fileName: safeFileName,
+          caption: safeCaption,
         });
       } else {
-        await sock.sendMessage(targetJid, {
+        await activeSock.sendMessage(targetJid, {
           image: attachment.buffer,
-          mimetype: attachment.mimetype || 'image/png',
-          caption: cleanText || undefined,
+          mimetype: safeMime,
+          caption: safeCaption,
         });
       }
       return {
@@ -774,16 +824,18 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
     } catch (mediaErr) {
       const mediaDetails = extractBaileysErrorDetails(mediaErr, targetJid);
       console.warn(
-        `[WhatsApp] Media send failed (${mediaDetails.details}). Falling back to text-only.`
+        `[WhatsApp] Media send failed (${mediaDetails.details}). Falling back to text-only.`,
+        mediaErr?.stack ? mediaErr.stack.split('\n').slice(0, 3).join(' | ') : ''
       );
       if (!cleanText) {
         const enriched = new Error(`Media send failed: ${mediaDetails.details}`);
         enriched.details = mediaDetails;
+        enriched.statusCode = 502;
         throw enriched;
       }
       // Safe fallback to text-only so the attendee still receives the reminder
       try {
-        await sock.sendMessage(targetJid, { text: cleanText });
+        await activeSock.sendMessage(targetJid, { text: cleanText });
         return {
           jid: targetJid,
           normalizedPhone: `+${normalizedDigits}`,
@@ -794,16 +846,21 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
         };
       } catch (textErr) {
         const textDetails = extractBaileysErrorDetails(textErr, targetJid);
-        console.error('[WhatsApp] Fallback text send failed:', textDetails);
+        console.error(
+          '[WhatsApp] Fallback text send failed:',
+          textDetails,
+          textErr?.stack ? textErr.stack.split('\n').slice(0, 4).join(' | ') : ''
+        );
         const enriched = new Error(textDetails.details);
         enriched.details = textDetails;
+        enriched.statusCode = textDetails.statusCode === 400 ? 400 : 502;
         throw enriched;
       }
     }
   }
 
   try {
-    await sock.sendMessage(targetJid, { text: cleanText });
+    await activeSock.sendMessage(targetJid, { text: cleanText });
     return {
       jid: targetJid,
       normalizedPhone: `+${normalizedDigits}`,
@@ -813,10 +870,14 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
     };
   } catch (err) {
     const errDetails = extractBaileysErrorDetails(err, targetJid);
-    console.error('[WhatsApp] sendMessage failed:', errDetails);
+    console.error(
+      '[WhatsApp] sendMessage failed:',
+      errDetails,
+      err?.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : ''
+    );
     const enriched = new Error(errDetails.details);
     enriched.details = errDetails;
-    enriched.statusCode = errDetails.statusCode;
+    enriched.statusCode = errDetails.statusCode === 400 ? 400 : 502;
     throw enriched;
   }
 }

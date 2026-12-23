@@ -198,8 +198,10 @@ router.post('/test', async (req, res) => {
       message: err.message,
       details: err.details || null,
       statusCode: err.statusCode || null,
+      stack: err.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : null,
     });
-    const httpStatus = err.statusCode === 400 ? 400 : 500;
+    const allowedStatuses = new Set([400, 409, 502, 503]);
+    const httpStatus = allowedStatuses.has(err.statusCode) ? err.statusCode : 500;
     return res.status(httpStatus).json({
       success: false,
       message: err.message || 'Failed to send WhatsApp test message.',
