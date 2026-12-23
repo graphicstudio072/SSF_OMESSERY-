@@ -423,9 +423,13 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
       auth: authConfig,
       logger,
       printQRInTerminal: false,
-      browser: ['SSF Omessery Division', 'Chrome', '120.0'],
+      browser: baileys.Browsers?.ubuntu
+        ? baileys.Browsers.ubuntu('Chrome')
+        : ['SSF Omessery Division', 'Chrome', '120.0'],
       markOnlineOnConnect: false,
       syncFullHistory: false,
+      generateHighQualityLinkPreview: false,
+      getMessage: async () => undefined,
       connectTimeoutMs: 30000,
       defaultQueryTimeoutMs: 30000,
       keepAliveIntervalMs: 25000,
@@ -914,6 +918,8 @@ async function runReminderCheck({ force = false } = {}) {
   isRunningJob = true;
   let sentCount = 0;
   let failedCount = 0;
+  let consecutiveServerErrors = 0;
+  let abortedReason = '';
   const errors = [];
 
   try {
@@ -955,6 +961,7 @@ async function runReminderCheck({ force = false } = {}) {
         });
 
         sentCount += 1;
+        consecutiveServerErrors = 0;
       } catch (err) {
         candidate.reminderAttempts = (candidate.reminderAttempts || 0) + 1;
         candidate.reminderLastError = err.message || 'Send failed';
@@ -978,6 +985,23 @@ async function runReminderCheck({ force = false } = {}) {
             error: err.message || 'Send failed',
           });
         }
+
+        // Circuit breaker: stop hammering contacts if WhatsApp returns 3 consecutive 500/socket errors
+        const isServerErr =
+          err.statusCode === 502 ||
+          err.statusCode === 503 ||
+          err.statusCode === 409 ||
+          /HTTP\/WA 500|Internal Server Error/i.test(err.message || '');
+        if (isServerErr) {
+          consecutiveServerErrors += 1;
+          if (consecutiveServerErrors >= 3) {
+            abortedReason = `Stopped batch early after 3 consecutive WhatsApp errors (${err.message}). Disconnect, clear session, and relink QR.`;
+            console.error(`[WhatsApp] ${abortedReason}`);
+            break;
+          }
+        } else {
+          consecutiveServerErrors = 0;
+        }
       }
 
       if (i < pendingCandidates.length - 1) {
@@ -987,9 +1011,11 @@ async function runReminderCheck({ force = false } = {}) {
 
     return {
       skipped: false,
-      processed: pendingCandidates.length,
+      processed: sentCount + failedCount,
       sentCount,
       failedCount,
+      aborted: Boolean(abortedReason),
+      abortedReason,
       errors,
     };
   } finally {
