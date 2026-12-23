@@ -744,6 +744,72 @@ function clampCaption(text) {
   return text.length > MAX_CAPTION_LEN ? `${text.slice(0, MAX_CAPTION_LEN - 3)}...` : text;
 }
 
+const TRANSIENT_WA_CODES = new Set([408, 429, 500, 502, 503, 504]);
+
+function isTransientSendError(err) {
+  const code = err?.output?.statusCode ?? err?.statusCode ?? err?.data?.status ?? null;
+  if (TRANSIENT_WA_CODES.has(code)) return true;
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    msg.includes('internal server error') ||
+    msg.includes('timed out') ||
+    msg.includes('timeout') ||
+    msg.includes('rate-overlimit') ||
+    msg.includes('temporarily unavailable')
+  );
+}
+
+/**
+ * Calls sock.sendMessage() with limited retries + exponential backoff for
+ * temporary WhatsApp errors (500/408/429/503), and confirms a message ID
+ * was returned before reporting success.
+ */
+async function sendWithRetry(activeSock, targetJid, content, maxRetries = 2) {
+  let lastErr = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt += 1) {
+    if (sock !== activeSock || !isSocketReady(activeSock)) {
+      const closedErr = new Error('WhatsApp socket disconnected before send could finish.');
+      closedErr.statusCode = 503;
+      throw closedErr;
+    }
+
+    try {
+      const result = await activeSock.sendMessage(targetJid, content);
+      // Confirm WhatsApp accepted the stanza (do not falsely report success without a key.id)
+      if (!result || !result.key || !result.key.id) {
+        const ackErr = new Error('WhatsApp did not confirm message delivery (missing message key.id).');
+        ackErr.statusCode = 502;
+        throw ackErr;
+      }
+      return result;
+    } catch (err) {
+      lastErr = err;
+      const details = extractBaileysErrorDetails(err, targetJid);
+      console.error(
+        `[WhatsApp] sendMessage attempt ${attempt + 1}/${maxRetries + 1} failed:`,
+        {
+          statusCode: details.statusCode,
+          reason: details.reason,
+          extraData: details.extraData,
+          cause: details.causeMsg,
+          jid: targetJid,
+        },
+        err?.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : ''
+      );
+
+      if (attempt < maxRetries && isTransientSendError(err)) {
+        const backoffMs = 1500 * Math.pow(2, attempt); // 1.5s, 3s
+        await sleep(backoffMs);
+        continue;
+      }
+      break;
+    }
+  }
+
+  throw lastErr;
+}
+
 async function sendTextMessage(rawPhone, text, attachment = null) {
   if (isConnecting || status === 'connecting') {
     const err = new Error('WhatsApp session is currently reconnecting. Please wait a few seconds and retry.');
@@ -835,22 +901,34 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
           ? 'ticket.pdf'
           : 'ticket.png';
 
+      let sentMsg;
       if (attachment.kind === 'document') {
-        await activeSock.sendMessage(targetJid, {
-          document: attachment.buffer,
-          mimetype: safeMime,
-          fileName: safeFileName,
-          caption: safeCaption,
-        });
+        sentMsg = await sendWithRetry(
+          activeSock,
+          targetJid,
+          {
+            document: attachment.buffer,
+            mimetype: safeMime,
+            fileName: safeFileName,
+            caption: safeCaption,
+          },
+          1
+        );
       } else {
-        await activeSock.sendMessage(targetJid, {
-          image: attachment.buffer,
-          mimetype: safeMime,
-          caption: safeCaption,
-        });
+        sentMsg = await sendWithRetry(
+          activeSock,
+          targetJid,
+          {
+            image: attachment.buffer,
+            mimetype: safeMime,
+            caption: safeCaption,
+          },
+          1
+        );
       }
       return {
         jid: targetJid,
+        messageId: sentMsg.key.id,
         normalizedPhone: `+${normalizedDigits}`,
         attached: true,
         kind: attachment.kind,
@@ -859,8 +937,7 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
     } catch (mediaErr) {
       const mediaDetails = extractBaileysErrorDetails(mediaErr, targetJid);
       console.warn(
-        `[WhatsApp] Media send failed (${mediaDetails.details}). Falling back to text-only.`,
-        mediaErr?.stack ? mediaErr.stack.split('\n').slice(0, 3).join(' | ') : ''
+        `[WhatsApp] Media send failed (${mediaDetails.details}). Falling back to text-only.`
       );
       if (!cleanText) {
         const enriched = new Error(`Media send failed: ${mediaDetails.details}`);
@@ -870,9 +947,10 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
       }
       // Safe fallback to text-only so the attendee still receives the reminder
       try {
-        await activeSock.sendMessage(targetJid, { text: cleanText });
+        const fallbackSent = await sendWithRetry(activeSock, targetJid, { text: cleanText }, 2);
         return {
           jid: targetJid,
+          messageId: fallbackSent.key.id,
           normalizedPhone: `+${normalizedDigits}`,
           attached: false,
           kind: 'text',
@@ -881,11 +959,6 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
         };
       } catch (textErr) {
         const textDetails = extractBaileysErrorDetails(textErr, targetJid);
-        console.error(
-          '[WhatsApp] Fallback text send failed:',
-          textDetails,
-          textErr?.stack ? textErr.stack.split('\n').slice(0, 4).join(' | ') : ''
-        );
         const enriched = new Error(textDetails.details);
         enriched.details = textDetails;
         enriched.statusCode = textDetails.statusCode === 400 ? 400 : 502;
@@ -895,9 +968,10 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
   }
 
   try {
-    await activeSock.sendMessage(targetJid, { text: cleanText });
+    const sentMsg = await sendWithRetry(activeSock, targetJid, { text: cleanText }, 2);
     return {
       jid: targetJid,
+      messageId: sentMsg.key.id,
       normalizedPhone: `+${normalizedDigits}`,
       attached: false,
       kind: 'text',
@@ -905,11 +979,6 @@ async function sendTextMessage(rawPhone, text, attachment = null) {
     };
   } catch (err) {
     const errDetails = extractBaileysErrorDetails(err, targetJid);
-    console.error(
-      '[WhatsApp] sendMessage failed:',
-      errDetails,
-      err?.stack ? err.stack.split('\n').slice(0, 4).join(' | ') : ''
-    );
     const enriched = new Error(errDetails.details);
     enriched.details = errDetails;
     enriched.statusCode = errDetails.statusCode === 400 ? 400 : 502;
@@ -949,7 +1018,6 @@ async function runReminderCheck({ force = false } = {}) {
   isRunningJob = true;
   let sentCount = 0;
   let failedCount = 0;
-  let consecutiveServerErrors = 0;
   let abortedReason = '';
   const errors = [];
 
@@ -1007,7 +1075,6 @@ async function runReminderCheck({ force = false } = {}) {
         });
 
         sentCount += 1;
-        consecutiveServerErrors = 0;
       } catch (err) {
         claimed.reminderStatus = 'failed';
         claimed.reminderSent = false;
@@ -1034,21 +1101,12 @@ async function runReminderCheck({ force = false } = {}) {
           });
         }
 
-        // Circuit breaker: stop hammering contacts if WhatsApp returns 3 consecutive 500/socket errors
-        const isServerErr =
-          err.statusCode === 502 ||
-          err.statusCode === 503 ||
-          err.statusCode === 409 ||
-          /HTTP\/WA 500|Internal Server Error/i.test(err.message || '');
-        if (isServerErr) {
-          consecutiveServerErrors += 1;
-          if (consecutiveServerErrors >= 3) {
-            abortedReason = `Stopped batch early after 3 consecutive WhatsApp errors (${err.message}). Disconnect, clear session, and relink QR.`;
-            console.error(`[WhatsApp] ${abortedReason}`);
-            break;
-          }
-        } else {
-          consecutiveServerErrors = 0;
+        // Only stop the batch early if the WhatsApp socket itself disconnected.
+        // Do NOT delete auth credentials or abort remaining contacts on individual 500 errors.
+        if (!isSocketReady(sock)) {
+          abortedReason = 'Paused batch because the WhatsApp connection dropped. Remaining delegates stay Pending for automatic retry once reconnected.';
+          console.warn(`[WhatsApp] ${abortedReason}`);
+          break;
         }
       }
 
