@@ -207,6 +207,10 @@ export const apiDeleteEvent = (id) => request(`/events/${id}`, { method: 'DELETE
 export const apiGetWhatsAppStatus = () => request('/whatsapp/status');
 export const apiConnectWhatsApp = () =>
   request('/whatsapp/connect', { method: 'POST' });
+export const apiGenerateWhatsAppQr = () =>
+  request('/whatsapp/qr/generate', { method: 'POST' });
+export const apiResetWhatsAppSession = () =>
+  request('/whatsapp/reset-session', { method: 'POST' });
 export const apiLogoutWhatsApp = () =>
   request('/whatsapp/logout', { method: 'POST' });
 export const apiSendWhatsAppReminders = (force = false) =>

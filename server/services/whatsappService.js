@@ -12,19 +12,51 @@ const MIN_DELAY_MS = Number(process.env.WHATSAPP_MIN_DELAY_MS) || 3000;
 const MAX_DELAY_MS = Number(process.env.WHATSAPP_MAX_DELAY_MS) || 8000;
 const BATCH_LIMIT = Number(process.env.WHATSAPP_BATCH_LIMIT) || 40;
 const MAX_RETRIES = Number(process.env.WHATSAPP_MAX_RETRIES) || 3;
+const MAX_AUTO_RECONNECTS = Number(process.env.WHATSAPP_MAX_RECONNECTS) || 3;
 const DEFAULT_COUNTRY_CODE = (process.env.WHATSAPP_DEFAULT_COUNTRY_CODE || '91').replace(/\D/g, '');
 
 const DEFAULT_TEMPLATE =
   'Hello {name}, this is a reminder that {eventName} is tomorrow. Your registration is confirmed. Time: {time}, Venue: {venue}.';
 
-// Runtime singleton state
+// Runtime singleton state + concurrency locks
 let sock = null;
 let status = 'disconnected'; // disconnected | connecting | qr | connected | dependency_missing | error
 let qrDataUrl = '';
+let qrGeneratedAt = null;
+let qrAttempt = 0;
 let connectedPhone = '';
 let lastError = '';
+let lastDisconnectCode = null;
+let lastDisconnectReason = '';
 let isRunningJob = false;
+let isConnecting = false;
+let connectPromise = null;
 let reconnectTimer = null;
+let reconnectAttempts = 0;
+let manualDisconnect = false;
+
+// Minimal pino-compatible silent logger so Baileys doesn't spam Render logs
+// while still surfacing fatal/error messages cleanly.
+function createBaileysLogger() {
+  try {
+    const pino = require('pino');
+    return pino({ level: process.env.WHATSAPP_LOG_LEVEL || 'error' });
+  } catch {
+    const noop = () => {};
+    return {
+      level: 'silent',
+      trace: noop,
+      debug: noop,
+      info: noop,
+      warn: (...args) => console.warn('[Baileys]', ...args),
+      error: (...args) => console.error('[Baileys]', ...args),
+      fatal: (...args) => console.error('[Baileys FATAL]', ...args),
+      child: function child() {
+        return this;
+      },
+    };
+  }
+}
 
 function loadDependencies() {
   try {
@@ -91,91 +123,335 @@ function buildReminderMessage(candidate, setting) {
     .replaceAll('{sector}', candidate.unit || '');
 }
 
-async function connectWhatsApp() {
-  const deps = loadDependencies();
-  if (!deps) {
-    return getStatus();
-  }
-
-  const { baileys, QRCode } = deps;
-  const makeWASocket = baileys.default || baileys.makeWASocket;
-  const DisconnectReason = baileys.DisconnectReason;
-
+function cancelPendingReconnect() {
   if (reconnectTimer) {
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
   }
+}
 
-  // Close previous socket if present
-  if (sock) {
-    try {
-      sock.ev.removeAllListeners();
-      sock.end();
-    } catch {
-      // ignore cleanup error
+function destroyActiveSocket() {
+  if (!sock) return;
+  try {
+    sock.ev.removeAllListeners();
+    if (typeof sock.ws?.close === 'function') {
+      sock.ws.close();
     }
-    sock = null;
+    sock.end(new Error('Socket replaced'));
+  } catch {
+    // ignore cleanup errors
+  }
+  sock = null;
+}
+
+function describeDisconnect(code, errMsg, DisconnectReason = {}) {
+  if (code === DisconnectReason.loggedOut || code === 401) {
+    return 'Logged out or unauthorized (401). Clear session and scan a fresh QR code.';
+  }
+  if (code === 403) {
+    return 'Access forbidden (403). Account may be restricted or session invalid. Clear session and retry.';
+  }
+  if (code === DisconnectReason.restartRequired || code === 515) {
+    return 'Restart required by WhatsApp (515). Click "Clear Session & Retry" if it does not recover.';
+  }
+  if (code === DisconnectReason.badSession) {
+    return 'Corrupted WhatsApp session (500). Clear session and scan QR again.';
+  }
+  if (code === DisconnectReason.connectionReplaced || code === 440) {
+    return 'Connection replaced by another session (440). Close other instances and retry.';
+  }
+  if (code === DisconnectReason.multideviceMismatch || code === 411) {
+    return 'Multi-device mismatch (411). Clear session and relink.';
+  }
+  if (code === 405) {
+    return 'Client version rejected by WhatsApp (405). Retry to fetch latest WA Web version.';
+  }
+  if (code === DisconnectReason.timedOut || code === 408) {
+    return 'Connection timed out (408).';
+  }
+  if (errMsg) return `${errMsg}${code ? ` (code ${code})` : ''}`;
+  return code ? `Connection closed (code ${code}).` : 'Connection closed.';
+}
+
+async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
+  // Single-instance lock: if already connecting and not forcing a reset, reuse in-flight promise
+  if (connectPromise && !forceFresh) {
+    return connectPromise;
   }
 
-  status = 'connecting';
-  qrDataUrl = '';
-  lastError = '';
-
-  const { state, saveCreds } = await useMongoAuthState(baileys);
-
-  sock = makeWASocket({
-    auth: state,
-    printQRInTerminal: false,
-    browser: ['SSF Omessery Division', 'Chrome', '1.0.0'],
-  });
-
-  sock.ev.on('creds.update', saveCreds);
-
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect, qr } = update;
-
-    if (qr) {
-      status = 'qr';
-      try {
-        qrDataUrl = await QRCode.toDataURL(qr, { width: 280, margin: 2 });
-      } catch (err) {
-        lastError = `QR generation failed: ${err.message}`;
-      }
+  const run = async () => {
+    const deps = loadDependencies();
+    if (!deps) {
+      return getStatus();
     }
 
-    if (connection === 'open') {
-      status = 'connected';
-      qrDataUrl = '';
-      lastError = '';
-      const rawId = sock?.user?.id || '';
-      connectedPhone = rawId.split(':')[0].split('@')[0] || '';
-      console.log(`✅ WhatsApp linked successfully (${connectedPhone || 'connected'})`);
-    }
+    const { baileys, QRCode } = deps;
+    const makeWASocket = baileys.default || baileys.makeWASocket;
+    const DisconnectReason = baileys.DisconnectReason || {};
+    const fetchLatestBaileysVersion = baileys.fetchLatestBaileysVersion;
+    const makeCacheableSignalKeyStore = baileys.makeCacheableSignalKeyStore;
 
-    if (connection === 'close') {
-      const code = lastDisconnect?.error?.output?.statusCode;
-      const loggedOut = code === DisconnectReason?.loggedOut;
+    cancelPendingReconnect();
+    manualDisconnect = false;
+    isConnecting = true;
 
+    if (forceFresh) {
+      destroyActiveSocket();
+      await clearMongoAuthState();
+      reconnectAttempts = 0;
+      qrAttempt = 0;
       connectedPhone = '';
-      qrDataUrl = '';
-
-      if (loggedOut) {
-        status = 'disconnected';
-        lastError = 'Session logged out from WhatsApp. Scan QR again to relink.';
-        await clearMongoAuthState();
-      } else {
-        status = 'disconnected';
-        lastError = 'Connection closed. Attempting automatic reconnect...';
-        reconnectTimer = setTimeout(() => {
-          connectWhatsApp().catch((err) => {
-            status = 'error';
-            lastError = err.message;
-          });
-        }, 5000);
-      }
+      lastDisconnectCode = null;
+      lastDisconnectReason = '';
+    } else if (status === 'connected' && sock) {
+      isConnecting = false;
+      return getStatus();
+    } else {
+      destroyActiveSocket();
     }
+
+    status = 'connecting';
+    qrDataUrl = '';
+    qrGeneratedAt = null;
+    lastError = '';
+
+    let waVersion;
+    try {
+      if (typeof fetchLatestBaileysVersion === 'function') {
+        const fetched = await fetchLatestBaileysVersion();
+        waVersion = fetched?.version;
+      }
+    } catch (err) {
+      console.warn('[Baileys] fetchLatestBaileysVersion failed, using library default:', err.message);
+    }
+
+    const logger = createBaileysLogger();
+    const { state, saveCreds } = await useMongoAuthState(baileys);
+
+    const authConfig = makeCacheableSignalKeyStore
+      ? {
+          creds: state.creds,
+          keys: makeCacheableSignalKeyStore(state.keys, logger),
+        }
+      : state;
+
+    let resolveFirstQr = null;
+    const firstQrPromise =
+      waitForQrMs > 0
+        ? new Promise((resolve) => {
+            resolveFirstQr = resolve;
+          })
+        : null;
+
+    const currentSock = makeWASocket({
+      version: waVersion,
+      auth: authConfig,
+      logger,
+      printQRInTerminal: false,
+      browser: ['SSF Omessery Division', 'Chrome', '120.0'],
+      markOnlineOnConnect: false,
+      syncFullHistory: false,
+      connectTimeoutMs: 30000,
+      defaultQueryTimeoutMs: 30000,
+      keepAliveIntervalMs: 25000,
+    });
+
+    sock = currentSock;
+
+    currentSock.ev.on('creds.update', async () => {
+      try {
+        await saveCreds();
+      } catch (err) {
+        console.error('[Baileys] Failed to save creds to MongoDB:', err.message);
+      }
+    });
+
+    currentSock.ev.on('connection.update', async (update) => {
+      // Ignore stale events from a replaced socket instance
+      if (sock !== currentSock) return;
+
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        qrAttempt += 1;
+        status = 'qr';
+        lastError = '';
+        lastDisconnectCode = null;
+        lastDisconnectReason = '';
+        try {
+          qrDataUrl = await QRCode.toDataURL(qr, {
+            width: 300,
+            margin: 2,
+            errorCorrectionLevel: 'M',
+          });
+          qrGeneratedAt = new Date().toISOString();
+          console.log(`📲 WhatsApp QR generated (attempt #${qrAttempt})`);
+          if (resolveFirstQr) {
+            resolveFirstQr(true);
+            resolveFirstQr = null;
+          }
+        } catch (err) {
+          lastError = `QR generation failed: ${err.message}`;
+          if (resolveFirstQr) {
+            resolveFirstQr(false);
+            resolveFirstQr = null;
+          }
+        }
+      }
+
+      if (connection === 'open') {
+        status = 'connected';
+        qrDataUrl = '';
+        qrGeneratedAt = null;
+        qrAttempt = 0;
+        reconnectAttempts = 0;
+        lastError = '';
+        lastDisconnectCode = null;
+        lastDisconnectReason = '';
+        const rawId = currentSock?.user?.id || '';
+        connectedPhone = rawId.split(':')[0].split('@')[0] || '';
+        console.log(`✅ WhatsApp linked successfully (${connectedPhone || 'connected'})`);
+        if (resolveFirstQr) {
+          resolveFirstQr(true);
+          resolveFirstQr = null;
+        }
+      }
+
+      if (connection === 'close') {
+        const errObj = lastDisconnect?.error;
+        const code = errObj?.output?.statusCode ?? errObj?.statusCode ?? null;
+        const rawMsg = errObj?.output?.payload?.message || errObj?.message || '';
+        const reason = describeDisconnect(code, rawMsg, DisconnectReason);
+
+        lastDisconnectCode = code;
+        lastDisconnectReason = reason;
+        connectedPhone = '';
+        qrDataUrl = '';
+        qrGeneratedAt = null;
+        sock = null;
+
+        if (resolveFirstQr) {
+          resolveFirstQr(false);
+          resolveFirstQr = null;
+        }
+
+        // Terminal codes that MUST NOT enter an automatic reconnect loop
+        const fatalCodes = new Set(
+          [
+            DisconnectReason.loggedOut,
+            DisconnectReason.badSession,
+            DisconnectReason.connectionReplaced,
+            DisconnectReason.multideviceMismatch,
+            DisconnectReason.forbidden,
+            401,
+            403,
+            411,
+            440,
+          ].filter((v) => v !== undefined && v !== null)
+        );
+
+        const isManual = manualDisconnect;
+        const is515 = code === DisconnectReason.restartRequired || code === 515;
+        const hasCreds = await hasSavedAuthState().catch(() => false);
+
+        if (isManual) {
+          status = 'disconnected';
+          lastError = '';
+          return;
+        }
+
+        if (fatalCodes.has(code)) {
+          status = 'disconnected';
+          lastError = reason;
+          reconnectAttempts = 0;
+          console.warn(`⚠️ WhatsApp stopped without auto-reconnect: ${reason}`);
+          return;
+        }
+
+        // Only allow a single safe restart on 515 when already paired; otherwise stop looping
+        if (is515) {
+          if (hasCreds && reconnectAttempts < 1) {
+            reconnectAttempts += 1;
+            status = 'connecting';
+            lastError = 'WhatsApp requested a one-time session restart (515)...';
+            reconnectTimer = setTimeout(() => {
+              connectWhatsApp({ forceFresh: false }).catch((err) => {
+                status = 'error';
+                lastError = err.message;
+              });
+            }, 2000);
+          } else {
+            status = 'disconnected';
+            lastError = reason;
+            reconnectAttempts = 0;
+          }
+          return;
+        }
+
+        // Do NOT auto-reconnect an unpaired session (prevents infinite QR loops on Render)
+        if (!hasCreds || !currentSock?.authState?.creds?.registered) {
+          status = 'disconnected';
+          lastError = reason;
+          reconnectAttempts = 0;
+          return;
+        }
+
+        // Bounded backoff auto-reconnect for already-paired sessions only
+        if (reconnectAttempts < MAX_AUTO_RECONNECTS) {
+          reconnectAttempts += 1;
+          const delayMs = Math.min(30000, 4000 * reconnectAttempts);
+          status = 'disconnected';
+          lastError = `${reason} Retrying (${reconnectAttempts}/${MAX_AUTO_RECONNECTS}) in ${Math.round(
+            delayMs / 1000
+          )}s...`;
+          reconnectTimer = setTimeout(() => {
+            connectWhatsApp({ forceFresh: false }).catch((err) => {
+              status = 'error';
+              lastError = err.message;
+            });
+          }, delayMs);
+        } else {
+          status = 'error';
+          lastError = `${reason} Auto-reconnect paused after ${MAX_AUTO_RECONNECTS} attempts. Click "Clear Session & Retry".`;
+        }
+      }
+    });
+
+    isConnecting = false;
+
+    if (firstQrPromise) {
+      await Promise.race([firstQrPromise, sleep(waitForQrMs)]);
+    }
+
+    return getStatus();
+  };
+
+  connectPromise = run().finally(() => {
+    connectPromise = null;
+    isConnecting = false;
   });
 
+  return connectPromise;
+}
+
+async function generateFreshQr() {
+  return connectWhatsApp({ forceFresh: true, waitForQrMs: 12000 });
+}
+
+async function resetSession() {
+  manualDisconnect = true;
+  cancelPendingReconnect();
+  destroyActiveSocket();
+  await clearMongoAuthState();
+  status = 'disconnected';
+  qrDataUrl = '';
+  qrGeneratedAt = null;
+  qrAttempt = 0;
+  connectedPhone = '';
+  lastError = '';
+  lastDisconnectCode = null;
+  lastDisconnectReason = '';
+  reconnectAttempts = 0;
   return getStatus();
 }
 
@@ -184,7 +460,7 @@ async function autoResumeIfSaved() {
     const saved = await hasSavedAuthState();
     if (saved) {
       console.log('📲 Found saved WhatsApp session in MongoDB — resuming...');
-      await connectWhatsApp();
+      await connectWhatsApp({ forceFresh: false });
     }
   } catch (err) {
     console.warn('WhatsApp auto-resume skipped:', err.message);
@@ -192,27 +468,26 @@ async function autoResumeIfSaved() {
 }
 
 async function logoutWhatsApp() {
-  if (reconnectTimer) {
-    clearTimeout(reconnectTimer);
-    reconnectTimer = null;
-  }
+  manualDisconnect = true;
+  cancelPendingReconnect();
   if (sock) {
     try {
       await sock.logout();
     } catch {
-      try {
-        sock.end();
-      } catch {
-        // ignore
-      }
+      destroyActiveSocket();
     }
     sock = null;
   }
   await clearMongoAuthState();
   status = 'disconnected';
   qrDataUrl = '';
+  qrGeneratedAt = null;
+  qrAttempt = 0;
   connectedPhone = '';
   lastError = '';
+  lastDisconnectCode = null;
+  lastDisconnectReason = '';
+  reconnectAttempts = 0;
   return getStatus();
 }
 
@@ -310,7 +585,6 @@ async function runReminderCheck({ force = false } = {}) {
         failedCount += 1;
       }
 
-      // Anti-ban randomized delay between messages (skip after final item)
       if (i < pendingCandidates.length - 1) {
         await sleep(randomDelayMs());
       }
@@ -352,9 +626,16 @@ async function getStatus() {
 
   return {
     status,
+    isConnecting,
     qrDataUrl,
+    qrGeneratedAt,
+    qrAttempt,
     connectedPhone,
     lastError,
+    lastDisconnectCode,
+    lastDisconnectReason,
+    reconnectAttempts,
+    maxAutoReconnects: MAX_AUTO_RECONNECTS,
     isRunningJob,
     config: {
       minDelayMs: MIN_DELAY_MS,
@@ -383,6 +664,8 @@ async function getStatus() {
 
 module.exports = {
   connectWhatsApp,
+  generateFreshQr,
+  resetSession,
   autoResumeIfSaved,
   logoutWhatsApp,
   sendTextMessage,

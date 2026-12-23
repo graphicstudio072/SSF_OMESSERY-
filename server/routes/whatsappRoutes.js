@@ -4,6 +4,8 @@ const authMiddleware = require('../middleware/authMiddleware');
 const Candidate = require('../models/Candidate');
 const {
   connectWhatsApp,
+  generateFreshQr,
+  resetSession,
   logoutWhatsApp,
   sendTextMessage,
   runReminderCheck,
@@ -24,8 +26,32 @@ router.get('/status', async (req, res) => {
 
 router.post('/connect', async (req, res) => {
   try {
-    const data = await connectWhatsApp();
+    const data = await connectWhatsApp({ forceFresh: false, waitForQrMs: 10000 });
     return res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Dedicated endpoint to wipe stale session and generate a fresh scannable QR code
+router.post('/qr/generate', async (req, res) => {
+  try {
+    const data = await generateFreshQr();
+    return res.status(200).json({ success: true, ...data });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// Clear corrupted/stale MongoDB auth state without starting a reconnect loop
+router.post('/reset-session', async (req, res) => {
+  try {
+    const data = await resetSession();
+    return res.status(200).json({
+      success: true,
+      message: 'WhatsApp session cleared from MongoDB.',
+      ...data,
+    });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }

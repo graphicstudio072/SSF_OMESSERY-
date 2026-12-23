@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   apiGetWhatsAppStatus,
-  apiConnectWhatsApp,
+  apiGenerateWhatsAppQr,
+  apiResetWhatsAppSession,
   apiLogoutWhatsApp,
   apiSendWhatsAppReminders,
   apiSendWhatsAppTest,
@@ -49,8 +50,8 @@ export default function WhatsAppRemindersTab() {
   // Poll automatically while connecting / displaying QR / sending reminders
   useEffect(() => {
     if (!data) return;
-    if (!['connecting', 'qr'].includes(data.status) && !data.isRunningJob) return;
-    const id = setInterval(fetchStatus, 3000);
+    if (!['connecting', 'qr'].includes(data.status) && !data.isConnecting && !data.isRunningJob) return;
+    const id = setInterval(fetchStatus, 2500);
     return () => clearInterval(id);
   }, [data, fetchStatus]);
 
@@ -84,8 +85,8 @@ export default function WhatsAppRemindersTab() {
 
   const statusBadgeMap = {
     connected: { label: 'Connected', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
-    qr: { label: 'Scan QR Code', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
-    connecting: { label: 'Connecting...', cls: 'bg-blue-100 text-blue-800 border-blue-300' },
+    qr: { label: 'QR Ready', cls: 'bg-amber-100 text-amber-800 border-amber-300' },
+    connecting: { label: 'Connecting', cls: 'bg-blue-100 text-blue-800 border-blue-300' },
     dependency_missing: {
       label: 'Setup Required',
       cls: 'bg-red-100 text-red-800 border-red-300',
@@ -94,6 +95,7 @@ export default function WhatsAppRemindersTab() {
     disconnected: { label: 'Disconnected', cls: 'bg-gray-100 text-gray-700 border-gray-300' },
   };
   const badge = statusBadgeMap[data?.status] || statusBadgeMap.disconnected;
+  const isGeneratingQr = busyAction === 'connect' || busyAction === 'reset-retry' || Boolean(data?.isConnecting);
 
   return (
     <div className="space-y-6">
@@ -142,11 +144,41 @@ export default function WhatsAppRemindersTab() {
         </div>
       )}
 
-      {/* Last error / missing package alert */}
-      {data?.lastError && (
-        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-          <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
-          <span>{data.lastError}</span>
+      {/* Last error / disconnect status code banner */}
+      {(data?.lastError || data?.lastDisconnectReason) && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2 min-w-0">
+            <ShieldAlert className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+            <div className="min-w-0 space-y-0.5">
+              <p className="font-semibold">{data.lastError || data.lastDisconnectReason}</p>
+              {data.lastDisconnectCode !== null && data.lastDisconnectCode !== undefined && (
+                <p className="text-[11px] font-mono text-amber-800">
+                  Last disconnect code: {data.lastDisconnectCode}
+                  {data.reconnectAttempts > 0 && ` • Retries: ${data.reconnectAttempts}/${data.maxAutoReconnects || 3}`}
+                </p>
+              )}
+            </div>
+          </div>
+          {data?.status !== 'connected' && data?.status !== 'dependency_missing' && (
+            <button
+              type="button"
+              disabled={isGeneratingQr}
+              onClick={() =>
+                runAction(
+                  'reset-retry',
+                  apiGenerateWhatsAppQr,
+                  (res) =>
+                    res.qrDataUrl
+                      ? 'Stale session cleared. Scan the new QR code.'
+                      : 'Session cleared. Waiting for QR code...'
+                )
+              }
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white rounded-xl text-[11px] font-bold flex-shrink-0 disabled:opacity-50"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Clear Session &amp; Retry</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -210,26 +242,93 @@ export default function WhatsAppRemindersTab() {
               <p className="text-xs text-gray-600">
                 Open WhatsApp → <strong>Linked Devices</strong> → <strong>Link a Device</strong> and scan this QR code.
               </p>
+              {data.qrGeneratedAt && (
+                <p className="text-[10px] text-gray-400 font-mono">
+                  QR #{data.qrAttempt || 1} generated at{' '}
+                  {new Date(data.qrGeneratedAt).toLocaleTimeString()}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={isGeneratingQr}
+                  onClick={() =>
+                    runAction('connect', apiGenerateWhatsAppQr, 'Fresh QR code generated.')
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${isGeneratingQr ? 'animate-spin' : ''}`} />
+                  <span>Refresh QR</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={busyAction === 'reset-session'}
+                  onClick={() =>
+                    runAction(
+                      'reset-session',
+                      apiResetWhatsAppSession,
+                      'MongoDB session cleared.'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-[11px] font-semibold disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Session</span>
+                </button>
+              </div>
             </div>
           ) : (
             <div className="p-6 rounded-2xl bg-gray-50 border border-dashed border-gray-300 text-center space-y-3">
-              <QrCode className="w-10 h-10 text-gray-400 mx-auto" />
+              {isGeneratingQr ? (
+                <Loader2 className="w-10 h-10 text-emerald-600 mx-auto animate-spin" />
+              ) : (
+                <QrCode className="w-10 h-10 text-gray-400 mx-auto" />
+              )}
               <p className="text-xs text-gray-500">
-                Click below to generate a QR code and link your WhatsApp account.
+                {isGeneratingQr
+                  ? 'Clearing stale session and requesting a fresh QR code from WhatsApp...'
+                  : 'Click below to generate a fresh QR code and link your WhatsApp account.'}
               </p>
-              <button
-                type="button"
-                disabled={busyAction === 'connect'}
-                onClick={() => runAction('connect', apiConnectWhatsApp)}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
-              >
-                {busyAction === 'connect' ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <QrCode className="w-4 h-4" />
-                )}
-                <span>Generate Link QR Code</span>
-              </button>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <button
+                  type="button"
+                  disabled={isGeneratingQr}
+                  onClick={() =>
+                    runAction(
+                      'connect',
+                      apiGenerateWhatsAppQr,
+                      (res) =>
+                        res.qrDataUrl
+                          ? 'QR Ready! Scan with WhatsApp Linked Devices.'
+                          : 'Request sent — waiting for QR code...'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
+                >
+                  {isGeneratingQr ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <QrCode className="w-4 h-4" />
+                  )}
+                  <span>{isGeneratingQr ? 'Generating QR...' : 'Generate Link QR Code'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busyAction === 'reset-session' || isGeneratingQr}
+                  onClick={() =>
+                    runAction(
+                      'reset-session',
+                      apiResetWhatsAppSession,
+                      'Saved WhatsApp session cleared from MongoDB.'
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 bg-white hover:bg-gray-100 text-gray-700 border border-gray-300 rounded-xl text-xs font-semibold disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset / Clear Session</span>
+                </button>
+              </div>
             </div>
           )}
 
