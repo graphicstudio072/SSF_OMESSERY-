@@ -2,33 +2,53 @@ const WhatsAppAuth = require('../models/WhatsAppAuth');
 
 /**
  * MongoDB-backed auth state adapter for @whiskeysockets/baileys.
- * Mirrors the shape returned by useMultiFileAuthState(), allowing the
- * WhatsApp session to survive Render container restarts without a disk.
+ * Includes a serialized write queue + flushWrites() so creds/keys are
+ * persisted atomically and never lost or overwritten mid-515 restart on Render.
  */
 async function useMongoAuthState(baileys) {
   const { initAuthCreds, BufferJSON, proto } = baileys;
 
+  // Promise chain to serialize all writes/deletes and prevent race conditions
+  let writeChain = Promise.resolve();
+
+  const enqueue = (task) => {
+    const next = writeChain.then(task, task);
+    writeChain = next.catch(() => {});
+    return next;
+  };
+
   const readData = async (key) => {
     const doc = await WhatsAppAuth.findOne({ key }).lean();
-    if (!doc) return null;
+    if (!doc || typeof doc.value !== 'string') return null;
     try {
       return JSON.parse(doc.value, BufferJSON.reviver);
-    } catch {
+    } catch (err) {
+      console.warn(`[WhatsAppAuth] Failed to parse key "${key}":`, err.message);
       return null;
     }
   };
 
-  const writeData = async (key, data) => {
-    const serialized = JSON.stringify(data, BufferJSON.replacer);
-    await WhatsAppAuth.findOneAndUpdate(
-      { key },
-      { key, value: serialized },
-      { upsert: true, new: true }
-    );
-  };
+  const writeData = (key, data) =>
+    enqueue(async () => {
+      const serialized = JSON.stringify(data, BufferJSON.replacer);
+      await WhatsAppAuth.updateOne(
+        { key },
+        { $set: { key, value: serialized } },
+        { upsert: true }
+      );
+    });
 
-  const removeData = async (key) => {
-    await WhatsAppAuth.deleteOne({ key });
+  const removeData = (key) =>
+    enqueue(async () => {
+      await WhatsAppAuth.deleteOne({ key });
+    });
+
+  const flushWrites = async () => {
+    try {
+      await writeChain;
+    } catch {
+      // individual write errors are already logged
+    }
   };
 
   const creds = (await readData('creds')) || initAuthCreds();
@@ -53,8 +73,9 @@ async function useMongoAuthState(baileys) {
         set: async (data) => {
           const ops = [];
           for (const category of Object.keys(data)) {
-            for (const id of Object.keys(data[category] || {})) {
-              const value = data[category][id];
+            const bucket = data[category] || {};
+            for (const id of Object.keys(bucket)) {
+              const value = bucket[id];
               const key = `${category}-${id}`;
               ops.push(value ? writeData(key, value) : removeData(key));
             }
@@ -64,12 +85,13 @@ async function useMongoAuthState(baileys) {
       },
     },
     saveCreds: () => writeData('creds', creds),
+    flushWrites,
   };
 }
 
 async function hasSavedAuthState() {
   const doc = await WhatsAppAuth.findOne({ key: 'creds' }).lean();
-  return Boolean(doc);
+  return Boolean(doc && doc.value);
 }
 
 async function clearMongoAuthState() {

@@ -33,7 +33,9 @@ let isConnecting = false;
 let connectPromise = null;
 let reconnectTimer = null;
 let reconnectAttempts = 0;
+let restart515Attempts = 0;
 let manualDisconnect = false;
+let activeFlushWrites = null;
 
 // Minimal pino-compatible silent logger so Baileys doesn't spam Render logs
 // while still surfacing fatal/error messages cleanly.
@@ -199,6 +201,7 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
       destroyActiveSocket();
       await clearMongoAuthState();
       reconnectAttempts = 0;
+      restart515Attempts = 0;
       qrAttempt = 0;
       connectedPhone = '';
       lastDisconnectCode = null;
@@ -226,7 +229,8 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
     }
 
     const logger = createBaileysLogger();
-    const { state, saveCreds } = await useMongoAuthState(baileys);
+    const { state, saveCreds, flushWrites } = await useMongoAuthState(baileys);
+    activeFlushWrites = flushWrites;
 
     const authConfig = makeCacheableSignalKeyStore
       ? {
@@ -305,12 +309,16 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
         qrGeneratedAt = null;
         qrAttempt = 0;
         reconnectAttempts = 0;
+        restart515Attempts = 0;
         lastError = '';
         lastDisconnectCode = null;
         lastDisconnectReason = '';
         const rawId = currentSock?.user?.id || '';
         connectedPhone = rawId.split(':')[0].split('@')[0] || '';
         console.log(`✅ WhatsApp linked successfully (${connectedPhone || 'connected'})`);
+        // Persist latest creds right after opening
+        await saveCreds().catch(() => {});
+        await flushWrites().catch(() => {});
         if (resolveFirstQr) {
           resolveFirstQr(true);
           resolveFirstQr = null;
@@ -322,6 +330,16 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
         const code = errObj?.output?.statusCode ?? errObj?.statusCode ?? null;
         const rawMsg = errObj?.output?.payload?.message || errObj?.message || '';
         const reason = describeDisconnect(code, rawMsg, DisconnectReason);
+
+        // Flush any in-flight MongoDB auth state writes before tearing down / restarting
+        if (activeFlushWrites) {
+          await activeFlushWrites().catch(() => {});
+        }
+        try {
+          currentSock.ev.removeAllListeners();
+        } catch {
+          // ignore
+        }
 
         lastDisconnectCode = code;
         lastDisconnectReason = reason;
@@ -364,26 +382,30 @@ async function connectWhatsApp({ forceFresh = false, waitForQrMs = 0 } = {}) {
           status = 'disconnected';
           lastError = reason;
           reconnectAttempts = 0;
+          restart515Attempts = 0;
           console.warn(`⚠️ WhatsApp stopped without auto-reconnect: ${reason}`);
           return;
         }
 
-        // Only allow a single safe restart on 515 when already paired; otherwise stop looping
+        // Safe automatic restart on WhatsApp 515 (common right after QR pairing)
+        // Ensures saved MongoDB creds are reused without wiping them or looping infinitely.
         if (is515) {
-          if (hasCreds && reconnectAttempts < 1) {
-            reconnectAttempts += 1;
+          if (hasCreds && restart515Attempts < 2) {
+            restart515Attempts += 1;
             status = 'connecting';
-            lastError = 'WhatsApp requested a one-time session restart (515)...';
+            lastError = `WhatsApp requested session restart (515). Reconnecting (${restart515Attempts}/2)...`;
+            console.log(`🔁 WhatsApp 515 restart (${restart515Attempts}/2) using saved MongoDB auth state...`);
+            cancelPendingReconnect();
             reconnectTimer = setTimeout(() => {
               connectWhatsApp({ forceFresh: false }).catch((err) => {
                 status = 'error';
                 lastError = err.message;
               });
-            }, 2000);
+            }, 1500);
           } else {
             status = 'disconnected';
             lastError = reason;
-            reconnectAttempts = 0;
+            restart515Attempts = 0;
           }
           return;
         }
@@ -452,6 +474,8 @@ async function resetSession() {
   lastDisconnectCode = null;
   lastDisconnectReason = '';
   reconnectAttempts = 0;
+  restart515Attempts = 0;
+  activeFlushWrites = null;
   return getStatus();
 }
 
@@ -488,6 +512,8 @@ async function logoutWhatsApp() {
   lastDisconnectCode = null;
   lastDisconnectReason = '';
   reconnectAttempts = 0;
+  restart515Attempts = 0;
+  activeFlushWrites = null;
   return getStatus();
 }
 

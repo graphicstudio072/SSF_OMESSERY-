@@ -60,12 +60,21 @@ export default function WhatsAppRemindersTab() {
     setNotice({ type: '', text: '' });
     try {
       const res = await fn();
-      await fetchStatus();
+      if (res && typeof res.status === 'string') {
+        setData(res);
+      } else {
+        await fetchStatus();
+      }
       if (successText) {
-        setNotice({
-          type: 'success',
-          text: typeof successText === 'function' ? successText(res) : successText,
-        });
+        const msg = typeof successText === 'function' ? successText(res) : successText;
+        if (msg) {
+          setNotice({
+            type: res?.status === 'error' || (res?.lastError && !res?.qrDataUrl && res?.status === 'disconnected')
+              ? 'error'
+              : 'success',
+            text: msg,
+          });
+        }
       }
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Action failed.' });
@@ -297,10 +306,13 @@ export default function WhatsAppRemindersTab() {
                     runAction(
                       'connect',
                       apiGenerateWhatsAppQr,
-                      (res) =>
-                        res.qrDataUrl
-                          ? 'QR Ready! Scan with WhatsApp Linked Devices.'
-                          : 'Request sent — waiting for QR code...'
+                      (res) => {
+                        if (res?.status === 'connected') return 'WhatsApp connected!';
+                        if (res?.status === 'qr' && res?.qrDataUrl) return 'QR Ready! Scan with WhatsApp Linked Devices.';
+                        if (res?.status === 'connecting') return 'Connecting to WhatsApp...';
+                        if (res?.lastError) return res.lastError;
+                        return 'Waiting for QR code...';
+                      }
                     )
                   }
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-sm disabled:opacity-50"
