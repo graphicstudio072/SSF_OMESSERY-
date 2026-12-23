@@ -216,6 +216,7 @@ router.post('/reset-reminders', async (req, res) => {
       {},
       {
         $set: {
+          reminderStatus: 'pending',
           reminderSent: false,
           reminderSentAt: null,
           reminderAttempts: 0,

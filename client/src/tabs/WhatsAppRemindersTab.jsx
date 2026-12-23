@@ -506,6 +506,9 @@ export default function WhatsAppRemindersTab() {
                     () => apiSendWhatsAppReminders(true),
                     (res) => {
                       if (res.result?.skipped) return `Skipped: ${res.result.reason}`;
+                      if (res.result?.aborted && res.result?.abortedReason) {
+                        return `${res.result.abortedReason} (${res.result.sentCount} sent, ${res.result.failedCount} failed)`;
+                      }
                       const firstErr = res.result?.errors?.[0]?.error;
                       return `Force send complete: ${res.result.sentCount} sent, ${res.result.failedCount} failed.${
                         firstErr ? ` Reason: ${firstErr}` : ''

@@ -97,6 +97,12 @@ const candidateSchema = new mongoose.Schema(
       default: {},
     },
     // Automated 24-hour WhatsApp reminder tracking
+    reminderStatus: {
+      type: String,
+      enum: ['pending', 'sending', 'sent', 'failed'],
+      default: 'pending',
+      index: true,
+    },
     reminderSent: {
       type: Boolean,
       default: false,

@@ -156,6 +156,19 @@ function extractBaileysErrorDetails(err, jid = '') {
   const boomMessage = err?.output?.payload?.message || '';
   const rawMessage = err?.message || 'Unknown WhatsApp send error';
   const reason = boomMessage || rawMessage;
+  const extraData =
+    err?.data && typeof err.data === 'object'
+      ? (() => {
+          try {
+            return JSON.stringify(err.data).slice(0, 300);
+          } catch {
+            return '';
+          }
+        })()
+      : err?.data
+      ? String(err.data).slice(0, 300)
+      : '';
+  const causeMsg = err?.cause?.message || '';
 
   return {
     message: rawMessage,
@@ -163,10 +176,13 @@ function extractBaileysErrorDetails(err, jid = '') {
     statusCode,
     boomError,
     jid,
+    extraData,
+    causeMsg,
     details: [
       statusCode ? `HTTP/WA ${statusCode}` : null,
       boomError && boomError !== reason ? boomError : null,
       reason,
+      causeMsg && causeMsg !== reason ? `cause: ${causeMsg}` : null,
       jid ? `target: ${jid}` : null,
     ]
       .filter(Boolean)
@@ -654,8 +670,23 @@ async function resetSession() {
   return getStatus();
 }
 
+async function recoverStuckSendingCandidates() {
+  try {
+    const res = await Candidate.updateMany(
+      { reminderStatus: 'sending', reminderSent: { $ne: true } },
+      { $set: { reminderStatus: 'failed', reminderLastError: 'Interrupted by server restart' } }
+    );
+    if (res.modifiedCount > 0) {
+      console.log(`🔁 Recovered ${res.modifiedCount} candidate(s) stuck in "sending" status.`);
+    }
+  } catch (err) {
+    console.warn('[WhatsApp] Could not recover stuck sending candidates:', err.message);
+  }
+}
+
 async function autoResumeIfSaved() {
   try {
+    await recoverStuckSendingCandidates();
     const saved = await hasSavedAuthState();
     if (saved) {
       console.log('📲 Found saved WhatsApp session in MongoDB — resuming...');
@@ -938,23 +969,38 @@ async function runReminderCheck({ force = false } = {}) {
 
     for (let i = 0; i < pendingCandidates.length; i += 1) {
       const candidate = pendingCandidates[i];
-      const text = buildReminderMessage(candidate, setting, reminderConfig);
+
+      // Atomically claim this candidate so overlapping cron / Force Send runs cannot duplicate
+      const claimed = await Candidate.findOneAndUpdate(
+        {
+          _id: candidate._id,
+          reminderSent: { $ne: true },
+          reminderStatus: { $ne: 'sending' },
+        },
+        { $set: { reminderStatus: 'sending' } },
+        { new: true }
+      );
+      if (!claimed) continue;
+
+      const text = buildReminderMessage(claimed, setting, reminderConfig);
 
       try {
         const attachment = reminderConfig.attachTicket
-          ? await resolveCandidateTicketAttachment(candidate, setting)
+          ? await resolveCandidateTicketAttachment(claimed, setting)
           : null;
-        await sendTextMessage(candidate.phone, text, attachment);
-        candidate.reminderSent = true;
-        candidate.reminderSentAt = new Date();
-        candidate.reminderAttempts = (candidate.reminderAttempts || 0) + 1;
-        candidate.reminderLastError = '';
-        await candidate.save();
+        await sendTextMessage(claimed.phone, text, attachment);
+
+        claimed.reminderStatus = 'sent';
+        claimed.reminderSent = true;
+        claimed.reminderSentAt = new Date();
+        claimed.reminderAttempts = (claimed.reminderAttempts || 0) + 1;
+        claimed.reminderLastError = '';
+        await claimed.save();
 
         await WhatsAppLog.create({
-          candidateId: candidate._id,
-          name: candidate.name,
-          phone: candidate.phone,
+          candidateId: claimed._id,
+          name: claimed.name,
+          phone: claimed.phone,
           status: 'sent',
           message: text,
           sentAt: new Date(),
@@ -963,14 +1009,16 @@ async function runReminderCheck({ force = false } = {}) {
         sentCount += 1;
         consecutiveServerErrors = 0;
       } catch (err) {
-        candidate.reminderAttempts = (candidate.reminderAttempts || 0) + 1;
-        candidate.reminderLastError = err.message || 'Send failed';
-        await candidate.save();
+        claimed.reminderStatus = 'failed';
+        claimed.reminderSent = false;
+        claimed.reminderAttempts = (claimed.reminderAttempts || 0) + 1;
+        claimed.reminderLastError = err.message || 'Send failed';
+        await claimed.save();
 
         await WhatsAppLog.create({
-          candidateId: candidate._id,
-          name: candidate.name,
-          phone: candidate.phone,
+          candidateId: claimed._id,
+          name: claimed.name,
+          phone: claimed.phone,
           status: 'failed',
           message: text,
           error: err.message || 'Send failed',
@@ -980,8 +1028,8 @@ async function runReminderCheck({ force = false } = {}) {
         failedCount += 1;
         if (errors.length < 5) {
           errors.push({
-            name: candidate.name || 'Delegate',
-            phone: candidate.phone,
+            name: claimed.name || 'Delegate',
+            phone: claimed.phone,
             error: err.message || 'Send failed',
           });
         }

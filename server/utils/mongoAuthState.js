@@ -1,14 +1,18 @@
 const WhatsAppAuth = require('../models/WhatsAppAuth');
 
+// Incremented on every clearMongoAuthState() so queued writes from a previous
+// socket can never resurrect stale Signal keys after a session reset.
+let activeEpoch = 0;
+
 /**
  * MongoDB-backed auth state adapter for @whiskeysockets/baileys.
- * Includes a serialized write queue + flushWrites() so creds/keys are
- * persisted atomically and never lost or overwritten mid-515 restart on Render.
+ * Uses a serialized write queue + epoch guard + flushWrites() so creds/keys
+ * are persisted atomically and survive Render container restarts safely.
  */
 async function useMongoAuthState(baileys) {
   const { initAuthCreds, BufferJSON, proto } = baileys;
+  const myEpoch = activeEpoch;
 
-  // Promise chain to serialize all writes/deletes and prevent race conditions
   let writeChain = Promise.resolve();
 
   const enqueue = (task) => {
@@ -19,7 +23,7 @@ async function useMongoAuthState(baileys) {
 
   const readData = async (key) => {
     const doc = await WhatsAppAuth.findOne({ key }).lean();
-    if (!doc || typeof doc.value !== 'string') return null;
+    if (!doc || typeof doc.value !== 'string' || !doc.value.trim()) return null;
     try {
       return JSON.parse(doc.value, BufferJSON.reviver);
     } catch (err) {
@@ -30,7 +34,11 @@ async function useMongoAuthState(baileys) {
 
   const writeData = (key, data) =>
     enqueue(async () => {
+      // Abort stale writes queued before clearMongoAuthState()
+      if (myEpoch !== activeEpoch) return;
+      if (data === undefined || data === null) return;
       const serialized = JSON.stringify(data, BufferJSON.replacer);
+      if (typeof serialized !== 'string') return;
       await WhatsAppAuth.updateOne(
         { key },
         { $set: { key, value: serialized } },
@@ -40,6 +48,7 @@ async function useMongoAuthState(baileys) {
 
   const removeData = (key) =>
     enqueue(async () => {
+      if (myEpoch !== activeEpoch) return;
       await WhatsAppAuth.deleteOne({ key });
     });
 
@@ -47,7 +56,7 @@ async function useMongoAuthState(baileys) {
     try {
       await writeChain;
     } catch {
-      // individual write errors are already logged
+      // individual write errors are logged in caller
     }
   };
 
@@ -91,10 +100,11 @@ async function useMongoAuthState(baileys) {
 
 async function hasSavedAuthState() {
   const doc = await WhatsAppAuth.findOne({ key: 'creds' }).lean();
-  return Boolean(doc && doc.value);
+  return Boolean(doc && typeof doc.value === 'string' && doc.value.trim());
 }
 
 async function clearMongoAuthState() {
+  activeEpoch += 1;
   await WhatsAppAuth.deleteMany({});
 }
 
