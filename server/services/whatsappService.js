@@ -16,7 +16,32 @@ const MAX_AUTO_RECONNECTS = Number(process.env.WHATSAPP_MAX_RECONNECTS) || 3;
 const DEFAULT_COUNTRY_CODE = (process.env.WHATSAPP_DEFAULT_COUNTRY_CODE || '91').replace(/\D/g, '');
 
 const DEFAULT_TEMPLATE =
-  'Hello {name}, this is a reminder that {eventName} is tomorrow. Your registration is confirmed. Time: {time}, Venue: {venue}.';
+  'Hello {name}, this is a reminder that {eventName} is tomorrow. Your registration is confirmed. Ticket ID: {ticketId}, Time: {time}, Venue: {venue}.';
+
+const DEFAULT_ENABLED_VARIABLES = [
+  'name',
+  'eventName',
+  'time',
+  'venue',
+  'ticketId',
+  'sector',
+];
+
+function getReminderConfigFromSetting(setting) {
+  const cfg = setting?.whatsappReminderConfig || {};
+  return {
+    template:
+      typeof cfg.template === 'string' && cfg.template.trim()
+        ? cfg.template
+        : process.env.WHATSAPP_REMINDER_TEMPLATE || DEFAULT_TEMPLATE,
+    includeTicketId: cfg.includeTicketId !== false,
+    attachTicket: Boolean(cfg.attachTicket),
+    enabledVariables:
+      Array.isArray(cfg.enabledVariables) && cfg.enabledVariables.length > 0
+        ? cfg.enabledVariables
+        : DEFAULT_ENABLED_VARIABLES,
+  };
+}
 
 // Runtime singleton state + concurrency locks
 let sock = null;
@@ -114,15 +139,103 @@ function resolveEventTimestamp(setting) {
   return null;
 }
 
-function buildReminderMessage(candidate, setting) {
-  const template = process.env.WHATSAPP_REMINDER_TEMPLATE || DEFAULT_TEMPLATE;
+function buildReminderMessage(candidate, setting, overrideConfig = null) {
+  const cfg = overrideConfig || getReminderConfigFromSetting(setting);
+  let template = cfg.template || DEFAULT_TEMPLATE;
+
+  const includeTicketId = cfg.includeTicketId !== false;
+  const ticketIdValue = includeTicketId ? candidate.ticketId || '' : '';
+
+  if (!includeTicketId) {
+    // Cleanly drop common "Ticket ID: {ticketId}" snippets when disabled
+    template = template
+      .replace(/,?\s*Ticket\s*(?:ID|No\.?|Number)?\s*[:#-]?\s*\{ticketId\}/gi, '')
+      .replace(/\{ticketId\}/gi, '');
+  }
+
   return template
     .replaceAll('{name}', candidate.name || 'Delegate')
     .replaceAll('{eventName}', setting?.eventName || 'our event')
     .replaceAll('{date}', setting?.eventDate || '')
     .replaceAll('{time}', setting?.eventTime || '')
     .replaceAll('{venue}', setting?.venue || '')
-    .replaceAll('{sector}', candidate.unit || '');
+    .replaceAll('{ticketId}', ticketIdValue)
+    .replaceAll('{sector}', candidate.unit || '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\s+([,.])/g, '$1')
+    .trim();
+}
+
+/**
+ * Resolves a candidate's ticket attachment as a Buffer for Baileys media sending.
+ * Supports:
+ *   1. Saved data URI or HTTP(S) ticketImageUrl / ticketUrl on the candidate document
+ *   2. Server-generated scannable Ticket QR PNG buffer via `qrcode` (zero native deps)
+ * Returns null if unavailable so sending safely falls back to text-only.
+ */
+async function resolveCandidateTicketAttachment(candidate, setting) {
+  try {
+    const rawUrl = candidate?.ticketImageUrl || candidate?.ticketUrl || '';
+    if (typeof rawUrl === 'string' && rawUrl.trim()) {
+      const trimmed = rawUrl.trim();
+      const dataMatch = trimmed.match(/^data:([^;]+);base64,(.+)$/i);
+      if (dataMatch) {
+        const mimetype = dataMatch[1].toLowerCase();
+        const buffer = Buffer.from(dataMatch[2], 'base64');
+        const isPdf = mimetype === 'application/pdf';
+        return {
+          buffer,
+          mimetype,
+          kind: isPdf ? 'document' : 'image',
+          fileName: `TICKET_${candidate.ticketId || 'PASS'}.${isPdf ? 'pdf' : 'png'}`,
+        };
+      }
+      if (/^https?:\/\//i.test(trimmed) && typeof fetch === 'function') {
+        const resp = await fetch(trimmed);
+        if (resp.ok) {
+          const arrayBuf = await resp.arrayBuffer();
+          const contentType = (resp.headers.get('content-type') || 'image/png').split(';')[0].trim().toLowerCase();
+          const isPdf = contentType === 'application/pdf';
+          return {
+            buffer: Buffer.from(arrayBuf),
+            mimetype: contentType,
+            kind: isPdf ? 'document' : 'image',
+            fileName: `TICKET_${candidate.ticketId || 'PASS'}.${isPdf ? 'pdf' : 'png'}`,
+          };
+        }
+      }
+    }
+
+    // Fallback: generate a crisp, scannable QR ticket PNG using qrcode package
+    const deps = loadDependencies();
+    if (deps?.QRCode && candidate?.ticketId) {
+      const payload = JSON.stringify({
+        ticketId: candidate.ticketId,
+        name: candidate.name || 'Delegate',
+        unit: candidate.unit || '',
+        phone: candidate.phone || '',
+      });
+      const buffer = await deps.QRCode.toBuffer(payload, {
+        type: 'png',
+        width: 512,
+        margin: 2,
+        errorCorrectionLevel: 'H',
+        color: {
+          dark: '#0F5132',
+          light: '#FFFFFF',
+        },
+      });
+      return {
+        buffer,
+        mimetype: 'image/png',
+        kind: 'image',
+        fileName: `TICKET_${candidate.ticketId}.png`,
+      };
+    }
+  } catch (err) {
+    console.warn(`[WhatsApp] Ticket attachment fallback to text-only for ${candidate?.ticketId || 'unknown'}:`, err.message);
+  }
+  return null;
 }
 
 function cancelPendingReconnect() {
@@ -517,7 +630,7 @@ async function logoutWhatsApp() {
   return getStatus();
 }
 
-async function sendTextMessage(rawPhone, text) {
+async function sendTextMessage(rawPhone, text, attachment = null) {
   if (status !== 'connected' || !sock) {
     throw new Error('WhatsApp is not connected. Please link via QR code first.');
   }
@@ -525,8 +638,25 @@ async function sendTextMessage(rawPhone, text) {
   if (!jid) {
     throw new Error('Invalid recipient phone number.');
   }
+  if (attachment && attachment.buffer) {
+    if (attachment.kind === 'document') {
+      await sock.sendMessage(jid, {
+        document: attachment.buffer,
+        mimetype: attachment.mimetype || 'application/pdf',
+        fileName: attachment.fileName || 'ticket.pdf',
+        caption: text,
+      });
+    } else {
+      await sock.sendMessage(jid, {
+        image: attachment.buffer,
+        mimetype: attachment.mimetype || 'image/png',
+        caption: text,
+      });
+    }
+    return { jid, attached: true, kind: attachment.kind };
+  }
   await sock.sendMessage(jid, { text });
-  return jid;
+  return { jid, attached: false, kind: 'text' };
 }
 
 async function runReminderCheck({ force = false } = {}) {
@@ -571,12 +701,17 @@ async function runReminderCheck({ force = false } = {}) {
       .sort({ createdAt: 1 })
       .limit(BATCH_LIMIT);
 
+    const reminderConfig = getReminderConfigFromSetting(setting);
+
     for (let i = 0; i < pendingCandidates.length; i += 1) {
       const candidate = pendingCandidates[i];
-      const text = buildReminderMessage(candidate, setting);
+      const text = buildReminderMessage(candidate, setting, reminderConfig);
 
       try {
-        await sendTextMessage(candidate.phone, text);
+        const attachment = reminderConfig.attachTicket
+          ? await resolveCandidateTicketAttachment(candidate, setting)
+          : null;
+        await sendTextMessage(candidate.phone, text, attachment);
         candidate.reminderSent = true;
         candidate.reminderSentAt = new Date();
         candidate.reminderAttempts = (candidate.reminderAttempts || 0) + 1;
@@ -650,6 +785,8 @@ async function getStatus() {
     ? Number(((targetMs - Date.now()) / (1000 * 60 * 60)).toFixed(1))
     : null;
 
+  const reminderConfig = getReminderConfigFromSetting(setting);
+
   return {
     status,
     isConnecting,
@@ -663,6 +800,7 @@ async function getStatus() {
     reconnectAttempts,
     maxAutoReconnects: MAX_AUTO_RECONNECTS,
     isRunningJob,
+    reminderConfig,
     config: {
       minDelayMs: MIN_DELAY_MS,
       maxDelayMs: MAX_DELAY_MS,
@@ -670,7 +808,10 @@ async function getStatus() {
       maxRetries: MAX_RETRIES,
       cronSchedule: process.env.WHATSAPP_CRON_SCHEDULE || '*/20 * * * *',
       defaultCountryCode: DEFAULT_COUNTRY_CODE,
-      template: process.env.WHATSAPP_REMINDER_TEMPLATE || DEFAULT_TEMPLATE,
+      template: reminderConfig.template,
+      includeTicketId: reminderConfig.includeTicketId,
+      attachTicket: reminderConfig.attachTicket,
+      enabledVariables: reminderConfig.enabledVariables,
     },
     eventTarget: {
       timestamp: targetMs ? new Date(targetMs).toISOString() : null,
@@ -689,6 +830,11 @@ async function getStatus() {
 }
 
 module.exports = {
+  DEFAULT_TEMPLATE,
+  DEFAULT_ENABLED_VARIABLES,
+  getReminderConfigFromSetting,
+  buildReminderMessage,
+  resolveCandidateTicketAttachment,
   connectWhatsApp,
   generateFreshQr,
   resetSession,

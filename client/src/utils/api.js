@@ -218,10 +218,16 @@ export const apiSendWhatsAppReminders = (force = false) =>
     method: 'POST',
     body: JSON.stringify({ force }),
   });
-export const apiSendWhatsAppTest = (phone, message) =>
+export const apiSendWhatsAppTest = (phone, message, options = {}) =>
   request('/whatsapp/test', {
     method: 'POST',
-    body: JSON.stringify({ phone, message }),
+    body: JSON.stringify({ phone, message, ...options }),
+  });
+export const apiGetWhatsAppTemplate = () => request('/whatsapp/template');
+export const apiSaveWhatsAppTemplate = (body) =>
+  request('/whatsapp/template', {
+    method: 'PUT',
+    body: JSON.stringify(body),
   });
 export const apiResetWhatsAppReminders = () =>
   request('/whatsapp/reset-reminders', { method: 'POST' });

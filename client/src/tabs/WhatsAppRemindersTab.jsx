@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSettings } from '../context/SettingsContext';
 import {
   apiGetWhatsAppStatus,
   apiGenerateWhatsAppQr,
@@ -6,6 +7,7 @@ import {
   apiLogoutWhatsApp,
   apiSendWhatsAppReminders,
   apiSendWhatsAppTest,
+  apiSaveWhatsAppTemplate,
   apiResetWhatsAppReminders,
 } from '../utils/api';
 import {
@@ -20,21 +22,53 @@ import {
   Loader2,
   RotateCcw,
   Clock,
+  Save,
+  Paperclip,
+  Eye,
 } from 'lucide-react';
 
+const DEFAULT_TEMPLATE_TEXT =
+  'Hello {name}, this is a reminder that {eventName} is tomorrow. Your registration is confirmed. Ticket ID: {ticketId}, Time: {time}, Venue: {venue}.';
+
+const TEMPLATE_VARIABLES = [
+  { key: 'name', token: '{name}', label: '+ Name' },
+  { key: 'eventName', token: '{eventName}', label: '+ Event Name' },
+  { key: 'time', token: '{time}', label: '+ Time' },
+  { key: 'venue', token: '{venue}', label: '+ Venue' },
+  { key: 'ticketId', token: '{ticketId}', label: '+ Ticket ID' },
+  { key: 'sector', token: '{sector}', label: '+ Sector' },
+];
+
 export default function WhatsAppRemindersTab() {
+  const { settings } = useSettings();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busyAction, setBusyAction] = useState('');
   const [notice, setNotice] = useState({ type: '', text: '' });
   const [testPhone, setTestPhone] = useState('');
   const [testMessage, setTestMessage] = useState('');
+  const [testAttachTicket, setTestAttachTicket] = useState(false);
+
+  // Editable Template Builder state
+  const [templateText, setTemplateText] = useState(DEFAULT_TEMPLATE_TEXT);
+  const [includeTicketId, setIncludeTicketId] = useState(true);
+  const [attachTicket, setAttachTicket] = useState(false);
+  const [templateDirty, setTemplateDirty] = useState(false);
+  const textareaRef = useRef(null);
+  const hydratedTemplateRef = useRef(false);
 
   const fetchStatus = useCallback(async () => {
     try {
       const res = await apiGetWhatsAppStatus();
       if (res.success) {
         setData(res);
+        if (!hydratedTemplateRef.current && res.reminderConfig) {
+          setTemplateText(res.reminderConfig.template || DEFAULT_TEMPLATE_TEXT);
+          setIncludeTicketId(res.reminderConfig.includeTicketId !== false);
+          setAttachTicket(Boolean(res.reminderConfig.attachTicket));
+          setTestAttachTicket(Boolean(res.reminderConfig.attachTicket));
+          hydratedTemplateRef.current = true;
+        }
       }
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Failed to load WhatsApp status.' });
@@ -42,6 +76,76 @@ export default function WhatsAppRemindersTab() {
       setLoading(false);
     }
   }, []);
+
+  const insertVariable = (token) => {
+    const el = textareaRef.current;
+    if (!el) {
+      setTemplateText((prev) => `${prev}${prev.endsWith(' ') || !prev ? '' : ' '}${token}`);
+      setTemplateDirty(true);
+      return;
+    }
+    const start = el.selectionStart ?? templateText.length;
+    const end = el.selectionEnd ?? templateText.length;
+    const next = templateText.slice(0, start) + token + templateText.slice(end);
+    setTemplateText(next);
+    setTemplateDirty(true);
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursor = start + token.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const renderPreview = () => {
+    let preview = templateText || DEFAULT_TEMPLATE_TEXT;
+    if (!includeTicketId) {
+      preview = preview
+        .replace(/,?\s*Ticket\s*(?:ID|No\.?|Number)?\s*[:#-]?\s*\{ticketId\}/gi, '')
+        .replace(/\{ticketId\}/gi, '');
+    }
+    return preview
+      .replaceAll('{name}', 'Mohammed Fayis')
+      .replaceAll('{eventName}', settings.eventName || 'SSF Omessery Division Event')
+      .replaceAll('{date}', settings.eventDate || 'Friday, 25 Dec 2026')
+      .replaceAll('{time}', settings.eventTime || '09:00 AM - 05:00 PM')
+      .replaceAll('{venue}', settings.venue || 'Omessery')
+      .replaceAll('{ticketId}', includeTicketId ? 'SSF-OMY-100201' : '')
+      .replaceAll('{sector}', 'Omessery')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/\s+([,.])/g, '$1')
+      .trim();
+  };
+
+  const handleSaveTemplate = async () => {
+    setBusyAction('save-template');
+    setNotice({ type: '', text: '' });
+    try {
+      const res = await apiSaveWhatsAppTemplate({
+        template: templateText.trim() || DEFAULT_TEMPLATE_TEXT,
+        includeTicketId,
+        attachTicket,
+        enabledVariables: TEMPLATE_VARIABLES.map((v) => v.key),
+      });
+      if (res.success) {
+        setTemplateDirty(false);
+        setNotice({ type: 'success', text: 'WhatsApp reminder template saved to MongoDB!' });
+        await fetchStatus();
+      } else {
+        setNotice({ type: 'error', text: res.message || 'Failed to save template.' });
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Error saving template.' });
+    } finally {
+      setBusyAction('');
+    }
+  };
+
+  const handleResetTemplate = () => {
+    setTemplateText(DEFAULT_TEMPLATE_TEXT);
+    setIncludeTicketId(true);
+    setAttachTicket(false);
+    setTemplateDirty(true);
+  };
 
   useEffect(() => {
     fetchStatus();
@@ -426,9 +530,123 @@ export default function WhatsAppRemindersTab() {
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-[11px] text-gray-600">
-              <strong className="text-gray-800 block mb-0.5">Active Message Template:</strong>
-              {data?.config?.template}
+          </div>
+
+          {/* Editable Message Template Builder */}
+          <div className="bg-white p-5 rounded-3xl border border-gray-200 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-gray-900">Editable Message Template</h3>
+                <p className="text-[11px] text-gray-500">
+                  Customize the reminder caption &amp; attach each attendee&apos;s generated ticket.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleResetTemplate}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-[11px] font-semibold"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Reset to Default</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveTemplate}
+                  disabled={busyAction === 'save-template'}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl text-[11px] font-bold shadow-sm disabled:opacity-50"
+                >
+                  {busyAction === 'save-template' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" />
+                  )}
+                  <span>{templateDirty ? 'Save Template *' : 'Save Template'}</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Editable Textarea */}
+            <textarea
+              ref={textareaRef}
+              rows={3}
+              value={templateText}
+              onChange={(e) => {
+                setTemplateText(e.target.value);
+                setTemplateDirty(true);
+              }}
+              placeholder="Write your personalized reminder message..."
+              className="w-full p-3 text-xs bg-gray-50 border border-gray-300 rounded-2xl focus:bg-white focus:ring-2 focus:ring-emerald-200 focus:border-emerald-600 outline-none resize-y leading-relaxed"
+            />
+
+            {/* Clickable Variable Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 mr-1">
+                Insert:
+              </span>
+              {TEMPLATE_VARIABLES.map((v) => (
+                <button
+                  key={v.key}
+                  type="button"
+                  onClick={() => insertVariable(v.token)}
+                  className="px-2.5 py-1 rounded-full bg-purple-50 hover:bg-purple-100 text-purple-800 border border-purple-200 text-[11px] font-semibold transition-colors"
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Ticket ID & Attachment Toggles */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <label className="flex items-center justify-between p-3 rounded-xl bg-gray-50 border border-gray-200 cursor-pointer text-xs">
+                <span className="font-semibold text-gray-800">
+                  Include <code className="text-emerald-700">&#123;ticketId&#125;</code> in text
+                </span>
+                <input
+                  type="checkbox"
+                  checked={includeTicketId}
+                  onChange={(e) => {
+                    setIncludeTicketId(e.target.checked);
+                    setTemplateDirty(true);
+                  }}
+                  className="accent-emerald-700 w-4 h-4 rounded"
+                />
+              </label>
+
+              <label className="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 border border-emerald-200 cursor-pointer text-xs">
+                <span className="font-semibold text-emerald-950 inline-flex items-center gap-1.5">
+                  <Paperclip className="w-3.5 h-3.5 text-emerald-700" />
+                  <span>Attach generated ticket with reminder</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={attachTicket}
+                  onChange={(e) => {
+                    setAttachTicket(e.target.checked);
+                    setTemplateDirty(true);
+                  }}
+                  className="accent-emerald-700 w-4 h-4 rounded"
+                />
+              </label>
+            </div>
+
+            {/* Live Preview */}
+            <div className="p-3.5 rounded-2xl bg-[#efeae2] border border-[#d6cfc4] space-y-2">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-gray-600">
+                <span className="inline-flex items-center gap-1">
+                  <Eye className="w-3 h-3" />
+                  Live WhatsApp Preview
+                </span>
+                {attachTicket && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-700 text-white">
+                    <Paperclip className="w-2.5 h-2.5" />
+                    Ticket QR PNG Attached
+                  </span>
+                )}
+              </div>
+              <div className="bg-white rounded-2xl rounded-tl-sm px-3.5 py-2.5 shadow-sm text-xs text-gray-900 whitespace-pre-wrap leading-relaxed">
+                {renderPreview()}
+              </div>
             </div>
           </div>
 
@@ -439,7 +657,12 @@ export default function WhatsAppRemindersTab() {
               if (!testPhone.trim()) return;
               runAction(
                 'test',
-                () => apiSendWhatsAppTest(testPhone.trim(), testMessage.trim()),
+                () =>
+                  apiSendWhatsAppTest(testPhone.trim(), testMessage.trim(), {
+                    attachTicket: testAttachTicket,
+                    includeTicketId,
+                    template: templateText,
+                  }),
                 (res) => res.message || 'Test message sent!'
               );
             }}
@@ -458,18 +681,30 @@ export default function WhatsAppRemindersTab() {
                 type="text"
                 value={testMessage}
                 onChange={(e) => setTestMessage(e.target.value)}
-                placeholder="Optional custom test message..."
+                placeholder="Leave blank to use template above..."
                 className="px-3 py-2 text-xs bg-gray-50 border border-gray-300 rounded-xl outline-none focus:border-emerald-600"
               />
             </div>
-            <button
-              type="submit"
-              disabled={busyAction === 'test' || data?.status !== 'connected' || !testPhone.trim()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-semibold disabled:opacity-40"
-            >
-              <Send className="w-3.5 h-3.5" />
-              <span>Send Test</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-gray-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={testAttachTicket}
+                  onChange={(e) => setTestAttachTicket(e.target.checked)}
+                  className="accent-emerald-700 rounded w-4 h-4"
+                />
+                <span>Attach sample ticket PNG</span>
+              </label>
+
+              <button
+                type="submit"
+                disabled={busyAction === 'test' || data?.status !== 'connected' || !testPhone.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-gray-900 hover:bg-black text-white rounded-xl text-xs font-semibold disabled:opacity-40"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Send Test</span>
+              </button>
+            </div>
           </form>
 
           {/* Anti-Ban Safety Notes */}

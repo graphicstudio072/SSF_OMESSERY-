@@ -223,6 +223,25 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: 'ssfomesserydivision@gmail.com',
     },
+    whatsappReminderConfig: {
+      template: {
+        type: String,
+        default:
+          'Hello {name}, this is a reminder that {eventName} is tomorrow. Your registration is confirmed. Ticket ID: {ticketId}, Time: {time}, Venue: {venue}.',
+      },
+      includeTicketId: {
+        type: Boolean,
+        default: true,
+      },
+      attachTicket: {
+        type: Boolean,
+        default: false,
+      },
+      enabledVariables: {
+        type: [String],
+        default: ['name', 'eventName', 'time', 'venue', 'ticketId', 'sector'],
+      },
+    },
   },
   { timestamps: true }
 );

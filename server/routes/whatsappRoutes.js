@@ -2,7 +2,13 @@ const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/authMiddleware');
 const Candidate = require('../models/Candidate');
+const Setting = require('../models/Setting');
 const {
+  DEFAULT_TEMPLATE,
+  DEFAULT_ENABLED_VARIABLES,
+  getReminderConfigFromSetting,
+  buildReminderMessage,
+  resolveCandidateTicketAttachment,
   connectWhatsApp,
   generateFreshQr,
   resetSession,
@@ -76,17 +82,101 @@ router.post('/send-reminders', async (req, res) => {
   }
 });
 
+// GET saved WhatsApp reminder template & attachment configuration
+router.get('/template', async (req, res) => {
+  try {
+    const setting = await Setting.findOne().lean();
+    const reminderConfig = getReminderConfigFromSetting(setting);
+    return res.status(200).json({
+      success: true,
+      reminderConfig,
+      defaults: {
+        template: DEFAULT_TEMPLATE,
+        includeTicketId: true,
+        attachTicket: false,
+        enabledVariables: DEFAULT_ENABLED_VARIABLES,
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+// PUT save WhatsApp reminder template, enabled variables & ticket attachment toggle
+router.put('/template', async (req, res) => {
+  try {
+    const { template, includeTicketId, attachTicket, enabledVariables } = req.body || {};
+    let setting = await Setting.findOne();
+    if (!setting) setting = new Setting();
+
+    const current = getReminderConfigFromSetting(setting);
+    const nextConfig = {
+      template:
+        typeof template === 'string' && template.trim()
+          ? template.trim()
+          : DEFAULT_TEMPLATE,
+      includeTicketId:
+        includeTicketId !== undefined ? Boolean(includeTicketId) : current.includeTicketId,
+      attachTicket:
+        attachTicket !== undefined ? Boolean(attachTicket) : current.attachTicket,
+      enabledVariables: Array.isArray(enabledVariables)
+        ? enabledVariables.filter((v) => DEFAULT_ENABLED_VARIABLES.includes(v))
+        : current.enabledVariables,
+    };
+
+    setting.whatsappReminderConfig = nextConfig;
+    setting.markModified('whatsappReminderConfig');
+    await setting.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'WhatsApp reminder template saved successfully.',
+      reminderConfig: nextConfig,
+    });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 router.post('/test', async (req, res) => {
   try {
-    const { phone, message } = req.body || {};
+    const { phone, message, attachTicket, includeTicketId, template } = req.body || {};
     if (!phone) {
       return res.status(400).json({ success: false, message: 'Phone number is required.' });
     }
+    const setting = await Setting.findOne().lean();
+    const savedCfg = getReminderConfigFromSetting(setting);
+    const sampleCandidate = {
+      name: 'Sample Delegate',
+      ticketId: 'SSF-OMY-100201',
+      unit: 'Omessery',
+      phone: String(phone).trim(),
+    };
+
+    const effectiveCfg = {
+      ...savedCfg,
+      ...(typeof template === 'string' && template.trim() ? { template: template.trim() } : {}),
+      ...(includeTicketId !== undefined ? { includeTicketId: Boolean(includeTicketId) } : {}),
+      ...(attachTicket !== undefined ? { attachTicket: Boolean(attachTicket) } : {}),
+    };
+
     const text =
       (message && String(message).trim()) ||
-      'Hello! This is a test reminder from SSF OMESSERY DIVISION portal.';
-    const jid = await sendTextMessage(phone, text);
-    return res.status(200).json({ success: true, message: `Test message sent to ${jid}.` });
+      buildReminderMessage(sampleCandidate, setting, effectiveCfg);
+
+    const attachment = effectiveCfg.attachTicket
+      ? await resolveCandidateTicketAttachment(sampleCandidate, setting)
+      : null;
+
+    const sendRes = await sendTextMessage(phone, text, attachment);
+    const targetJid = typeof sendRes === 'string' ? sendRes : sendRes.jid;
+    const attached = typeof sendRes === 'object' ? Boolean(sendRes.attached) : false;
+
+    return res.status(200).json({
+      success: true,
+      attached,
+      message: `Test message sent to ${targetJid}${attached ? ' (with ticket attached)' : ' (text only)'}.`,
+    });
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message });
   }
