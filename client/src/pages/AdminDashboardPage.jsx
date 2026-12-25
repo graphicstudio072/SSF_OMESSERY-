@@ -17,6 +17,7 @@ const FormBuilderTab = lazy(() => import('../tabs/FormBuilderTab'));
 const EventsTab = lazy(() => import('../tabs/EventsTab'));
 const WhatsAppRemindersTab = lazy(() => import('../tabs/WhatsAppRemindersTab'));
 const BadgeExportTab = lazy(() => import('../tabs/BadgeExportTab'));
+const TicketsExportTab = lazy(() => import('../tabs/TicketsExportTab'));
 
 function TabSkeleton() {
   return (
@@ -57,6 +58,7 @@ import {
   MessageSquare,
   Download,
   Printer,
+  Ticket,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -78,7 +80,7 @@ export default function AdminDashboardPage() {
     if (activeTab === 'ticket-template' || activeTab === 'badge-template') {
       setTemplatesOpen(true);
     }
-    if (activeTab === 'badge-export') {
+    if (activeTab === 'badge-export' || activeTab === 'tickets-export') {
       setExportOpen(true);
     }
   }, [activeTab]);
@@ -248,6 +250,12 @@ export default function AdminDashboardPage() {
           label: 'Badge Export',
           subtitle: 'A3 layouts (2×3, 3×3, custom)',
           icon: Printer,
+        },
+        {
+          id: 'tickets-export',
+          label: 'All Tickets Export',
+          subtitle: 'PDF table & CSV spreadsheet',
+          icon: Ticket,
         },
       ],
     },
@@ -487,6 +495,7 @@ export default function AdminDashboardPage() {
                 {activeTab === 'ticket-template' && <TicketTemplateTab />}
                 {activeTab === 'badge-template' && <BadgeTemplateTab />}
                 {activeTab === 'badge-export' && <BadgeExportTab />}
+                {activeTab === 'tickets-export' && <TicketsExportTab />}
               </Suspense>
             </div>
           </main>
