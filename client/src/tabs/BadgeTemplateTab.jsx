@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
 import { apiUploadBadgeTemplate, apiUpdateSettings } from '../utils/api';
 import { DEFAULT_BADGE_CONFIG } from '../components/BadgeCard';
+import { openPdfTemplateFile, renderPdfPageToPngFile } from '../utils/pdfTemplateRenderer';
 import {
   BadgeCheck,
   Upload,
@@ -22,6 +23,8 @@ import {
   AlignRight,
   RotateCcw,
   Briefcase,
+  FileUp,
+  X,
 } from 'lucide-react';
 
 const SAMPLE_BADGE = {
@@ -63,9 +66,21 @@ export default function BadgeTemplateTab() {
   const [notice, setNotice] = useState({ type: '', text: '' });
 
   const fileInputRef = useRef(null);
+  const pdfInputRef = useRef(null);
   const canvasRef = useRef(null);
   const [canvasWidth, setCanvasWidth] = useState(480);
   const dragStateRef = useRef(null);
+
+  // PDF multi-page picker modal state
+  const [pdfPicker, setPdfPicker] = useState(null); // { pdfDoc, fileName, pageCount, selectedPage, previewUrl, rendering }
+
+  useEffect(() => {
+    return () => {
+      if (pdfPicker?.previewUrl) {
+        URL.revokeObjectURL(pdfPicker.previewUrl);
+      }
+    };
+  }, [pdfPicker?.previewUrl]);
 
   useEffect(() => {
     if (settings.badgeTemplateConfig) {
@@ -107,7 +122,7 @@ export default function BadgeTemplateTab() {
     setUploading(true);
     setNotice({ type: '', text: '' });
     try {
-      const res = await apiUploadBadgeTemplate(file);
+      const res = await apiUploadBadgeTemplate(file, { templateType: 'image' });
       if (res.success) {
         setNotice({ type: 'success', text: 'Badge template uploaded and saved persistently!' });
         await refreshSettings();
@@ -116,6 +131,118 @@ export default function BadgeTemplateTab() {
       }
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Upload error' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleUploadPdfSelect = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    setUploading(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const { pdfDoc, pageCount } = await openPdfTemplateFile(file, 10);
+      const rendered = await renderPdfPageToPngFile(
+        pdfDoc,
+        1,
+        file.name.replace(/\.pdf$/i, '') || 'badge-pdf',
+        1800
+      );
+
+      if (pageCount === 1) {
+        // Single-page PDF: upload directly right away
+        const res = await apiUploadBadgeTemplate(rendered.file, {
+          templateType: 'pdf',
+          pdfPage: 1,
+          pdfPageCount: 1,
+        });
+        URL.revokeObjectURL(rendered.previewUrl);
+        if (res.success) {
+          setNotice({
+            type: 'success',
+            text: 'PDF template rendered at 300 DPI equivalent and saved!',
+          });
+          await refreshSettings();
+        } else {
+          setNotice({ type: 'error', text: res.message || 'Failed to save PDF template' });
+        }
+      } else {
+        // Multi-page PDF: open page picker defaulting to Page 1
+        setPdfPicker({
+          pdfDoc,
+          fileName: file.name,
+          pageCount,
+          selectedPage: 1,
+          previewUrl: rendered.previewUrl,
+          renderedFile: rendered.file,
+          rendering: false,
+        });
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Failed to open PDF template.' });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSelectPdfPage = async (pageNum) => {
+    if (!pdfPicker || pdfPicker.rendering) return;
+    setPdfPicker((prev) => (prev ? { ...prev, selectedPage: pageNum, rendering: true } : null));
+    try {
+      const rendered = await renderPdfPageToPngFile(
+        pdfPicker.pdfDoc,
+        pageNum,
+        pdfPicker.fileName.replace(/\.pdf$/i, '') || 'badge-pdf',
+        1800
+      );
+      setPdfPicker((prev) => {
+        if (!prev) {
+          URL.revokeObjectURL(rendered.previewUrl);
+          return null;
+        }
+        return {
+          ...prev,
+          selectedPage: pageNum,
+          previewUrl: rendered.previewUrl,
+          renderedFile: rendered.file,
+          rendering: false,
+        };
+      });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Failed to render selected PDF page.' });
+      setPdfPicker((prev) => (prev ? { ...prev, rendering: false } : null));
+    }
+  };
+
+  const handleConfirmPdfPage = async () => {
+    if (!pdfPicker?.renderedFile) return;
+    setUploading(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const res = await apiUploadBadgeTemplate(pdfPicker.renderedFile, {
+        templateType: 'pdf',
+        pdfPage: pdfPicker.selectedPage,
+        pdfPageCount: pdfPicker.pageCount,
+      });
+      if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
+      const chosenPage = pdfPicker.selectedPage;
+      const totalPages = pdfPicker.pageCount;
+      setPdfPicker(null);
+
+      if (res.success) {
+        setNotice({
+          type: 'success',
+          text: `PDF page ${chosenPage} of ${totalPages} saved as active badge template!`,
+        });
+        await refreshSettings();
+      } else {
+        setNotice({ type: 'error', text: res.message || 'Failed to save PDF template' });
+      }
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Error uploading PDF template.' });
     } finally {
       setUploading(false);
     }
@@ -227,6 +354,22 @@ export default function BadgeTemplateTab() {
             accept="image/png,image/jpeg,image/webp"
             className="hidden"
           />
+          <input
+            type="file"
+            ref={pdfInputRef}
+            onChange={handleUploadPdfSelect}
+            accept=".pdf,application/pdf"
+            className="hidden"
+          />
+          <button
+            type="button"
+            onClick={() => pdfInputRef.current?.click()}
+            disabled={uploading}
+            className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-violet-700 hover:bg-violet-800 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
+          >
+            {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileUp className="w-3.5 h-3.5" />}
+            <span>Upload PDF Template</span>
+          </button>
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
@@ -234,7 +377,7 @@ export default function BadgeTemplateTab() {
             className="inline-flex items-center space-x-1.5 px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-semibold shadow-sm transition-all disabled:opacity-50"
           >
             {uploading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-            <span>{settings.badgeTemplateUrl ? 'Replace Badge Template' : 'Upload Badge Template'}</span>
+            <span>{settings.badgeTemplateUrl ? 'Replace Image' : 'Upload Image'}</span>
           </button>
 
           {settings.badgeTemplateUrl && (
@@ -294,15 +437,26 @@ export default function BadgeTemplateTab() {
               Upload your ID badge background image (PNG, JPG, or WebP, max 5MB). Then drag and style Personal Photo, Name, Unit, and Sector directly on top of it.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            disabled={uploading}
-            className="inline-flex items-center space-x-2 px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-md transition-all"
-          >
-            <Upload className="w-4 h-4" />
-            <span>{uploading ? 'Uploading...' : 'Upload Badge Template Image'}</span>
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => pdfInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center space-x-2 px-5 py-2.5 bg-violet-700 hover:bg-violet-800 text-white rounded-xl text-xs font-bold shadow-md transition-all"
+            >
+              <FileUp className="w-4 h-4" />
+              <span>{uploading ? 'Processing PDF...' : 'Upload PDF Template'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={uploading}
+              className="inline-flex items-center space-x-2 px-5 py-2.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl text-xs font-bold shadow-md transition-all"
+            >
+              <Upload className="w-4 h-4" />
+              <span>{uploading ? 'Uploading...' : 'Upload Image Template'}</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -722,6 +876,107 @@ export default function BadgeTemplateTab() {
               >
                 {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                 <span>Save Badge Layout</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Multi-Page PDF Template Page Picker Modal */}
+      {pdfPicker && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => {
+            if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
+            setPdfPicker(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-purple-100 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-gray-100">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-gray-900 truncate">
+                  Select PDF Page for Badge
+                </h3>
+                <p className="text-xs text-gray-500 truncate">
+                  {pdfPicker.fileName} • {pdfPicker.pageCount} pages
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
+                  setPdfPicker(null);
+                }}
+                className="p-1.5 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center bg-gray-100 rounded-2xl p-3 border border-gray-200 min-h-[260px]">
+              {pdfPicker.rendering ? (
+                <div className="flex items-center gap-2 text-xs text-gray-500">
+                  <Loader2 className="w-4 h-4 animate-spin text-violet-600" />
+                  <span>Rendering page {pdfPicker.selectedPage}...</span>
+                </div>
+              ) : (
+                <img
+                  src={pdfPicker.previewUrl}
+                  alt={`PDF page ${pdfPicker.selectedPage}`}
+                  className="max-h-72 w-auto rounded-lg shadow-md object-contain"
+                />
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs font-semibold text-gray-600 mr-1">Page:</span>
+              {Array.from({ length: pdfPicker.pageCount }).map((_, idx) => {
+                const pageNum = idx + 1;
+                const active = pdfPicker.selectedPage === pageNum;
+                return (
+                  <button
+                    key={pageNum}
+                    type="button"
+                    disabled={pdfPicker.rendering}
+                    onClick={() => handleSelectPdfPage(pageNum)}
+                    className={`w-8 h-8 rounded-lg text-xs font-bold border transition-all ${
+                      active
+                        ? 'bg-violet-700 text-white border-violet-700'
+                        : 'bg-gray-50 text-gray-700 border-gray-200 hover:bg-violet-50'
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex gap-3 pt-2 border-t border-gray-100">
+              <button
+                type="button"
+                onClick={() => {
+                  if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
+                  setPdfPicker(null);
+                }}
+                className="flex-1 py-2.5 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={uploading || pdfPicker.rendering}
+                onClick={handleConfirmPdfPage}
+                className="flex-1 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-50"
+              >
+                {uploading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Check className="w-4 h-4" />
+                )}
+                <span>Use Page {pdfPicker.selectedPage}</span>
               </button>
             </div>
           </div>

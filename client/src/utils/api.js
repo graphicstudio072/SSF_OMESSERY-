@@ -122,9 +122,12 @@ export const apiUploadTicketTemplate = (file) => {
   formData.append('template', file);
   return request('/settings/upload-ticket-template', { method: 'POST', body: formData });
 };
-export const apiUploadBadgeTemplate = (file) => {
+export const apiUploadBadgeTemplate = (file, meta = {}) => {
   const formData = new FormData();
   formData.append('template', file);
+  if (meta.templateType) formData.append('templateType', meta.templateType);
+  if (meta.pdfPage) formData.append('pdfPage', String(meta.pdfPage));
+  if (meta.pdfPageCount) formData.append('pdfPageCount', String(meta.pdfPageCount));
   return request('/settings/upload-badge-template', { method: 'POST', body: formData });
 };
 export const apiUploadHeroHeading = (file) => {

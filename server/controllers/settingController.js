@@ -112,6 +112,9 @@ exports.getSettings = async (req, res) => {
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
       badgeTemplateUrl: setting.badgeTemplateUrl || '',
+      badgeTemplateType: setting.badgeTemplateType || 'image',
+      badgeTemplatePdfPage: setting.badgeTemplatePdfPage || 1,
+      badgeTemplatePdfPageCount: setting.badgeTemplatePdfPageCount || 1,
       badgeTemplateConfig: setting.badgeTemplateConfig || DEFAULT_BADGE_TEMPLATE_CONFIG,
       contactPhone: setting.contactPhone,
       contactEmail: setting.contactEmail,
@@ -159,6 +162,9 @@ exports.updateSettings = async (req, res) => {
       ticketTemplateUrl,
       ticketTemplateConfig,
       badgeTemplateUrl,
+      badgeTemplateType,
+      badgeTemplatePdfPage,
+      badgeTemplatePdfPageCount,
       badgeTemplateConfig,
       contactPhone,
       contactEmail,
@@ -211,6 +217,15 @@ exports.updateSettings = async (req, res) => {
       };
     }
     if (badgeTemplateUrl !== undefined) setting.badgeTemplateUrl = badgeTemplateUrl.trim();
+    if (badgeTemplateType === 'image' || badgeTemplateType === 'pdf') {
+      setting.badgeTemplateType = badgeTemplateType;
+    }
+    if (badgeTemplatePdfPage !== undefined) {
+      setting.badgeTemplatePdfPage = Math.max(1, Math.round(Number(badgeTemplatePdfPage) || 1));
+    }
+    if (badgeTemplatePdfPageCount !== undefined) {
+      setting.badgeTemplatePdfPageCount = Math.max(1, Math.round(Number(badgeTemplatePdfPageCount) || 1));
+    }
     if (badgeTemplateConfig !== undefined) {
       setting.badgeTemplateConfig = {
         photo: { ...DEFAULT_BADGE_TEMPLATE_CONFIG.photo, ...(badgeTemplateConfig.photo || {}) },
@@ -419,12 +434,24 @@ exports.uploadBadgeTemplate = async (req, res) => {
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
     setting.badgeTemplateUrl = fileUrl;
+    if (req.body?.templateType === 'pdf') {
+      setting.badgeTemplateType = 'pdf';
+      setting.badgeTemplatePdfPage = Math.max(1, Math.round(Number(req.body.pdfPage) || 1));
+      setting.badgeTemplatePdfPageCount = Math.max(1, Math.round(Number(req.body.pdfPageCount) || 1));
+    } else {
+      setting.badgeTemplateType = 'image';
+      setting.badgeTemplatePdfPage = 1;
+      setting.badgeTemplatePdfPageCount = 1;
+    }
     await setting.save();
 
     return res.status(200).json({
       success: true,
       message: 'Badge template uploaded and saved persistently!',
       badgeTemplateUrl: fileUrl,
+      badgeTemplateType: setting.badgeTemplateType,
+      badgeTemplatePdfPage: setting.badgeTemplatePdfPage,
+      badgeTemplatePdfPageCount: setting.badgeTemplatePdfPageCount,
     });
   } catch (error) {
     return res.status(500).json({

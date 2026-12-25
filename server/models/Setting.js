@@ -163,6 +163,21 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    badgeTemplateType: {
+      type: String,
+      enum: ['image', 'pdf'],
+      default: 'image',
+    },
+    badgeTemplatePdfPage: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
+    badgeTemplatePdfPageCount: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     badgeTemplateConfig: {
       photo: {
         enabled: { type: Boolean, default: true },

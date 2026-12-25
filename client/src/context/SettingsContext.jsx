@@ -47,6 +47,9 @@ export const defaultSettings = {
     },
   },
   badgeTemplateUrl: '',
+  badgeTemplateType: 'image',
+  badgeTemplatePdfPage: 1,
+  badgeTemplatePdfPageCount: 1,
   badgeTemplateConfig: {
     photo: {
       enabled: true,
