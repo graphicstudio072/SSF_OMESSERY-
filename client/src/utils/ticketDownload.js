@@ -1,4 +1,4 @@
-import { toPng } from 'html-to-image';
+import { toBlob } from 'html-to-image';
 
 /**
  * Compresses & resizes a user-selected image file on the client using HTML5 Canvas
@@ -89,17 +89,25 @@ export const downloadTicketAsPng = async (elementId, filename = 'SSF-OMY-TICKET.
   try {
     await waitForImagesLoaded(node);
 
-    const dataUrl = await toPng(node, {
-      quality: 0.98,
-      pixelRatio: 2.5,
+    const blob = await toBlob(node, {
+      quality: 0.96,
+      pixelRatio: 2,
       cacheBust: false,
+      skipAutoScale: true,
       backgroundColor: '#ffffff',
     });
+    if (!blob) {
+      throw new Error('Failed to generate ticket image Blob.');
+    }
 
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.download = filename;
-    link.href = dataUrl;
+    link.href = url;
+    document.body.appendChild(link);
     link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
     return true;
   } catch (error) {
     console.warn('html-to-image failed, falling back to window.print', error);
