@@ -7,10 +7,10 @@ const LOGICAL_WIDTH = 800; // Matches BadgeTemplateTab fontSize reference width 
 const PRINT_DPI = 300;
 const MM_PER_INCH = 25.4;
 const DEFAULT_BADGE_WIDTH_MM = 90;
-// 2x scale of 800w = 1600px wide (exceeds 300 DPI for a 90mm badge ~1063px while staying memory-safe)
-const PNG_RENDER_SCALE = 2;
-const MAX_TEMPLATE_PX = 1800;
-const MAX_PHOTO_PX = 720;
+// 3x scale of 800w = 2400px wide (exceeds 300 DPI for a 90mm badge ~1063px while staying memory-safe via shared alias)
+const PNG_RENDER_SCALE = 3;
+const MAX_TEMPLATE_PX = 2400;
+const MAX_PHOTO_PX = 960;
 
 const mmToPx = (mm, dpi = PRINT_DPI) => Math.round((mm / MM_PER_INCH) * dpi);
 const hasNonLatin1 = (text) => /[^\x00-\xFF]/.test(String(text || ''));
@@ -249,9 +249,9 @@ const hexToRgb = (hex) => {
 };
 
 /**
- * Prepares the shared background template ONCE per PDF export as a compact
- * high-resolution JPEG data URL so jsPDF stores it ONCE via alias instead of
- * duplicating megabytes per badge (fixes RangeError: Invalid string length).
+ * Prepares the shared background template ONCE per PDF export as a LOSSLESS PNG
+ * data URL so jsPDF stores it ONCE via alias ('SSF_BADGE_BG', FlateDecode 'FAST')
+ * with ZERO JPEG compression artifacts and ZERO Invalid string length risk.
  */
 const prepareSharedBackgroundAsset = (templateImg, settings, targetWidthMm) => {
   const aspectRatio = templateImg
@@ -259,7 +259,7 @@ const prepareSharedBackgroundAsset = (templateImg, settings, targetWidthMm) => {
     : 3 / 4;
   const w = Math.min(
     MAX_TEMPLATE_PX,
-    Math.max(mmToPx(targetWidthMm, PRINT_DPI), LOGICAL_WIDTH * 1.5, templateImg?.naturalWidth || 0)
+    Math.max(mmToPx(targetWidthMm, PRINT_DPI), LOGICAL_WIDTH * 2, templateImg?.naturalWidth || 0)
   );
   const h = Math.round(w / aspectRatio);
   const canvas = document.createElement('canvas');
@@ -268,12 +268,21 @@ const prepareSharedBackgroundAsset = (templateImg, settings, targetWidthMm) => {
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, w, h);
   drawBadgeBackground(ctx, templateImg, settings, w, h, w / LOGICAL_WIDTH);
-  const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+  const dataUrl = canvas.toDataURL('image/png');
   releaseCanvas(canvas);
-  return { dataUrl, aspectRatio, width: w, height: h };
+
+  const effectiveDpi = Math.round((w / targetWidthMm) * MM_PER_INCH);
+  console.info('[BadgeQuality] Export shared background prepared:', {
+    sourcePx: templateImg ? `${templateImg.naturalWidth}×${templateImg.naturalHeight}` : 'fallback',
+    exportPx: `${w}×${h}`,
+    targetWidthMm: Number(targetWidthMm.toFixed(1)),
+    effectiveDpi,
+    format: 'PNG (lossless FlateDecode via shared alias)',
+    approxKB: Math.round((dataUrl.length * 0.75) / 1024),
+  });
+
+  return { dataUrl, format: 'PNG', aspectRatio, width: w, height: h, effectiveDpi };
 };
 
 /**
@@ -396,8 +405,17 @@ const drawBadgeIntoPdf = async (
   const cfg = getNormalizedConfig(settings);
   const fields = getCandidateBadgeFields(candidate, settings);
 
-  // Shared alias guarantees jsPDF embeds the background image bytes ONCE total
-  doc.addImage(sharedBg.dataUrl, 'JPEG', drawX, drawY, drawW, drawH, 'SSF_BADGE_BG', 'FAST');
+  // Shared alias guarantees jsPDF embeds the LOSSLESS PNG background bytes ONCE total
+  doc.addImage(
+    sharedBg.dataUrl,
+    sharedBg.format || 'PNG',
+    drawX,
+    drawY,
+    drawW,
+    drawH,
+    'SSF_BADGE_BG',
+    'FAST'
+  );
 
   // Photo overlay
   if (cfg.photo.enabled !== false) {

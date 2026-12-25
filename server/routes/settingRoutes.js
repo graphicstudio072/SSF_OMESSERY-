@@ -14,6 +14,7 @@ router.post('/upload-poster', authMiddleware, upload.single('poster'), settingCo
 router.post('/upload-posters', authMiddleware, upload.array('posters', 10), settingController.uploadPosters);
 router.post('/upload-ticket-template', authMiddleware, upload.single('template'), settingController.uploadTicketTemplate);
 router.post('/upload-badge-template', authMiddleware, upload.single('template'), settingController.uploadBadgeTemplate);
+router.post('/upload-badge-template-pdf', authMiddleware, upload.uploadPdfOrImage.single('pdf'), settingController.uploadBadgeTemplatePdf);
 router.post('/upload-hero-heading', authMiddleware, upload.single('heroHeading'), settingController.uploadHeroHeading);
 router.post('/upload-division-title', authMiddleware, upload.single('divisionTitle'), settingController.uploadDivisionTitle);
 

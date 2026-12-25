@@ -112,9 +112,11 @@ exports.getSettings = async (req, res) => {
       ticketTemplateUrl: setting.ticketTemplateUrl || '',
       ticketTemplateConfig: setting.ticketTemplateConfig || DEFAULT_TICKET_TEMPLATE_CONFIG,
       badgeTemplateUrl: setting.badgeTemplateUrl || '',
+      badgeTemplatePdfUrl: setting.badgeTemplatePdfUrl || '',
       badgeTemplateType: setting.badgeTemplateType || 'image',
       badgeTemplatePdfPage: setting.badgeTemplatePdfPage || 1,
       badgeTemplatePdfPageCount: setting.badgeTemplatePdfPageCount || 1,
+      badgeTemplateMeta: setting.badgeTemplateMeta || {},
       badgeTemplateConfig: setting.badgeTemplateConfig || DEFAULT_BADGE_TEMPLATE_CONFIG,
       contactPhone: setting.contactPhone,
       contactEmail: setting.contactEmail,
@@ -162,6 +164,7 @@ exports.updateSettings = async (req, res) => {
       ticketTemplateUrl,
       ticketTemplateConfig,
       badgeTemplateUrl,
+      badgeTemplatePdfUrl,
       badgeTemplateType,
       badgeTemplatePdfPage,
       badgeTemplatePdfPageCount,
@@ -217,6 +220,7 @@ exports.updateSettings = async (req, res) => {
       };
     }
     if (badgeTemplateUrl !== undefined) setting.badgeTemplateUrl = badgeTemplateUrl.trim();
+    if (badgeTemplatePdfUrl !== undefined) setting.badgeTemplatePdfUrl = badgeTemplatePdfUrl.trim();
     if (badgeTemplateType === 'image' || badgeTemplateType === 'pdf') {
       setting.badgeTemplateType = badgeTemplateType;
     }
@@ -434,16 +438,28 @@ exports.uploadBadgeTemplate = async (req, res) => {
     let setting = await Setting.findOne();
     if (!setting) setting = new Setting();
     setting.badgeTemplateUrl = fileUrl;
+    setting.badgeTemplateMeta = {
+      originalBytes: req.file.size || req.file.buffer.length,
+      mimeType: req.file.mimetype,
+      fileName: req.file.originalname || 'badge-template',
+    };
     if (req.body?.templateType === 'pdf') {
       setting.badgeTemplateType = 'pdf';
       setting.badgeTemplatePdfPage = Math.max(1, Math.round(Number(req.body.pdfPage) || 1));
       setting.badgeTemplatePdfPageCount = Math.max(1, Math.round(Number(req.body.pdfPageCount) || 1));
     } else {
       setting.badgeTemplateType = 'image';
+      setting.badgeTemplatePdfUrl = '';
       setting.badgeTemplatePdfPage = 1;
       setting.badgeTemplatePdfPageCount = 1;
     }
     await setting.save();
+
+    console.log(
+      `[BadgeQuality] Stored badge template preview: ${req.file.mimetype} • ${Math.round(
+        (req.file.size || req.file.buffer.length) / 1024
+      )} KB • type=${setting.badgeTemplateType}`
+    );
 
     return res.status(200).json({
       success: true,
@@ -452,11 +468,59 @@ exports.uploadBadgeTemplate = async (req, res) => {
       badgeTemplateType: setting.badgeTemplateType,
       badgeTemplatePdfPage: setting.badgeTemplatePdfPage,
       badgeTemplatePdfPageCount: setting.badgeTemplatePdfPageCount,
+      badgeTemplateMeta: setting.badgeTemplateMeta,
     });
   } catch (error) {
     return res.status(500).json({
       success: false,
       message: 'Failed to upload badge template',
+      error: error.message,
+    });
+  }
+};
+
+// Upload Original Untouched Master PDF Badge Template (zero compression/re-encoding)
+exports.uploadBadgeTemplatePdf = async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ success: false, message: 'No PDF template file uploaded.' });
+    }
+    const header = req.file.buffer.slice(0, 5).toString('ascii');
+    if (!header.startsWith('%PDF-')) {
+      return res.status(400).json({ success: false, message: 'Invalid or corrupted PDF file.' });
+    }
+
+    const base64 = req.file.buffer.toString('base64');
+    const pdfDataUrl = `data:application/pdf;base64,${base64}`;
+
+    let setting = await Setting.findOne();
+    if (!setting) setting = new Setting();
+    setting.badgeTemplatePdfUrl = pdfDataUrl;
+    setting.badgeTemplateType = 'pdf';
+    setting.badgeTemplatePdfPage = Math.max(1, Math.round(Number(req.body?.pdfPage) || 1));
+    setting.badgeTemplatePdfPageCount = Math.max(1, Math.round(Number(req.body?.pdfPageCount) || 1));
+    setting.badgeTemplateMeta = {
+      originalBytes: req.file.size || req.file.buffer.length,
+      mimeType: 'application/pdf',
+      fileName: req.file.originalname || 'badge-template.pdf',
+    };
+    await setting.save();
+
+    console.log(
+      `[BadgeQuality] Stored MASTER PDF untouched: ${req.file.originalname} • ${Math.round(
+        (req.file.size || req.file.buffer.length) / 1024
+      )} KB • page=${setting.badgeTemplatePdfPage}/${setting.badgeTemplatePdfPageCount}`
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Original master PDF badge template saved losslessly!',
+      badgeTemplateMeta: setting.badgeTemplateMeta,
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to save master PDF template',
       error: error.message,
     });
   }

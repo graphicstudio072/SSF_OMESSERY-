@@ -163,6 +163,10 @@ const settingSchema = new mongoose.Schema(
       type: String,
       default: '',
     },
+    badgeTemplatePdfUrl: {
+      type: String,
+      default: '',
+    },
     badgeTemplateType: {
       type: String,
       enum: ['image', 'pdf'],
@@ -177,6 +181,11 @@ const settingSchema = new mongoose.Schema(
       type: Number,
       default: 1,
       min: 1,
+    },
+    badgeTemplateMeta: {
+      originalBytes: { type: Number, default: 0 },
+      mimeType: { type: String, default: '' },
+      fileName: { type: String, default: '' },
     },
     badgeTemplateConfig: {
       photo: {

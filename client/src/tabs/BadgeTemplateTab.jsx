@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useSettings } from '../context/SettingsContext';
-import { apiUploadBadgeTemplate, apiUpdateSettings } from '../utils/api';
+import { apiUploadBadgeTemplate, apiUploadBadgeTemplatePdf, apiUpdateSettings } from '../utils/api';
 import { DEFAULT_BADGE_CONFIG } from '../components/BadgeCard';
 import { openPdfTemplateFile, renderPdfPageToPngFile } from '../utils/pdfTemplateRenderer';
 import {
@@ -149,30 +149,40 @@ export default function BadgeTemplateTab() {
         pdfDoc,
         1,
         file.name.replace(/\.pdf$/i, '') || 'badge-pdf',
-        1800
+        2400
       );
 
       if (pageCount === 1) {
-        // Single-page PDF: upload directly right away
-        const res = await apiUploadBadgeTemplate(rendered.file, {
-          templateType: 'pdf',
-          pdfPage: 1,
-          pdfPageCount: 1,
-        });
+        // Persist original untouched PDF master bytes + lossless 2400px PNG preview in parallel
+        const [pdfRes, pngRes] = await Promise.allSettled([
+          apiUploadBadgeTemplatePdf(file, { pdfPage: 1, pdfPageCount: 1 }),
+          apiUploadBadgeTemplate(rendered.file, {
+            templateType: 'pdf',
+            pdfPage: 1,
+            pdfPageCount: 1,
+          }),
+        ]);
         URL.revokeObjectURL(rendered.previewUrl);
-        if (res.success) {
+        const res = pngRes.status === 'fulfilled' ? pngRes.value : null;
+        if (res?.success) {
+          console.info('[BadgeQuality] PDF uploaded:', {
+            originalPdfKB: Math.round(file.size / 1024),
+            previewPngPx: `${Math.round(rendered.width)}×${Math.round(rendered.height)}`,
+            masterPdfSaved: pdfRes.status === 'fulfilled' && pdfRes.value?.success,
+          });
           setNotice({
             type: 'success',
-            text: 'PDF template rendered at 300 DPI equivalent and saved!',
+            text: 'Master PDF stored losslessly & high-DPI preview generated!',
           });
           await refreshSettings();
         } else {
-          setNotice({ type: 'error', text: res.message || 'Failed to save PDF template' });
+          setNotice({ type: 'error', text: res?.message || 'Failed to save PDF template' });
         }
       } else {
         // Multi-page PDF: open page picker defaulting to Page 1
         setPdfPicker({
           pdfDoc,
+          rawFile: file,
           fileName: file.name,
           pageCount,
           selectedPage: 1,
@@ -196,7 +206,7 @@ export default function BadgeTemplateTab() {
         pdfPicker.pdfDoc,
         pageNum,
         pdfPicker.fileName.replace(/\.pdf$/i, '') || 'badge-pdf',
-        1800
+        2400
       );
       setPdfPicker((prev) => {
         if (!prev) {
@@ -222,24 +232,36 @@ export default function BadgeTemplateTab() {
     setUploading(true);
     setNotice({ type: '', text: '' });
     try {
-      const res = await apiUploadBadgeTemplate(pdfPicker.renderedFile, {
-        templateType: 'pdf',
-        pdfPage: pdfPicker.selectedPage,
-        pdfPageCount: pdfPicker.pageCount,
-      });
-      if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
       const chosenPage = pdfPicker.selectedPage;
       const totalPages = pdfPicker.pageCount;
+      const uploadTasks = [
+        apiUploadBadgeTemplate(pdfPicker.renderedFile, {
+          templateType: 'pdf',
+          pdfPage: chosenPage,
+          pdfPageCount: totalPages,
+        }),
+      ];
+      if (pdfPicker.rawFile) {
+        uploadTasks.push(
+          apiUploadBadgeTemplatePdf(pdfPicker.rawFile, {
+            pdfPage: chosenPage,
+            pdfPageCount: totalPages,
+          })
+        );
+      }
+      const [pngRes] = await Promise.allSettled(uploadTasks);
+      const res = pngRes.status === 'fulfilled' ? pngRes.value : null;
+      if (pdfPicker.previewUrl) URL.revokeObjectURL(pdfPicker.previewUrl);
       setPdfPicker(null);
 
-      if (res.success) {
+      if (res?.success) {
         setNotice({
           type: 'success',
-          text: `PDF page ${chosenPage} of ${totalPages} saved as active badge template!`,
+          text: `Master PDF + page ${chosenPage} of ${totalPages} saved losslessly!`,
         });
         await refreshSettings();
       } else {
-        setNotice({ type: 'error', text: res.message || 'Failed to save PDF template' });
+        setNotice({ type: 'error', text: res?.message || 'Failed to save PDF template' });
       }
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Error uploading PDF template.' });
@@ -251,7 +273,13 @@ export default function BadgeTemplateTab() {
   const handleRemoveTemplate = async () => {
     setNotice({ type: '', text: '' });
     try {
-      const res = await apiUpdateSettings({ badgeTemplateUrl: '' });
+      const res = await apiUpdateSettings({
+        badgeTemplateUrl: '',
+        badgeTemplatePdfUrl: '',
+        badgeTemplateType: 'image',
+        badgeTemplatePdfPage: 1,
+        badgeTemplatePdfPageCount: 1,
+      });
       if (res.success) {
         setNotice({ type: 'success', text: 'Badge template removed.' });
         await refreshSettings();

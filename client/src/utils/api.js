@@ -130,6 +130,13 @@ export const apiUploadBadgeTemplate = (file, meta = {}) => {
   if (meta.pdfPageCount) formData.append('pdfPageCount', String(meta.pdfPageCount));
   return request('/settings/upload-badge-template', { method: 'POST', body: formData });
 };
+export const apiUploadBadgeTemplatePdf = (file, meta = {}) => {
+  const formData = new FormData();
+  formData.append('pdf', file);
+  if (meta.pdfPage) formData.append('pdfPage', String(meta.pdfPage));
+  if (meta.pdfPageCount) formData.append('pdfPageCount', String(meta.pdfPageCount));
+  return request('/settings/upload-badge-template-pdf', { method: 'POST', body: formData });
+};
 export const apiUploadHeroHeading = (file) => {
   const formData = new FormData();
   formData.append('heroHeading', file);
