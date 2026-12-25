@@ -622,10 +622,16 @@ export const exportA3PrintSheetPdf = async (
 
   const {
     orientation = 'portrait', // 'portrait' (297x420) | 'landscape' (420x297)
+    cols: rawCols = 3,
+    rows: rawRows = 3,
     marginMm = 10,
     gapMm = 6,
     showCropMarks = true,
   } = options;
+
+  const cols = Math.min(8, Math.max(1, Math.round(Number(rawCols) || 3)));
+  const rows = Math.min(8, Math.max(1, Math.round(Number(rawRows) || 3)));
+  const perPage = cols * rows;
 
   const doc = new jsPDF({
     orientation,
@@ -636,14 +642,12 @@ export const exportA3PrintSheetPdf = async (
 
   const pageW = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
-  const cols = 3;
-  const rows = 3;
   const cellW = (pageW - marginMm * 2 - gapMm * (cols - 1)) / cols;
   const cellH = (pageH - marginMm * 2 - gapMm * (rows - 1)) / rows;
 
   const sharedBg = prepareSharedBackgroundAsset(templateImg, settings, cellW);
 
-  // Fit badge inside 3x3 cell preserving exact aspect ratio
+  // Fit badge inside cell preserving exact aspect ratio
   let drawW = cellW;
   let drawH = drawW / sharedBg.aspectRatio;
   if (drawH > cellH) {
@@ -653,17 +657,18 @@ export const exportA3PrintSheetPdf = async (
 
   for (let i = 0; i < candidates.length; i += 1) {
     const c = candidates[i];
+    const sheetNumber = Math.floor(i / perPage) + 1;
     onProgress?.({
       current: i + 1,
       total: candidates.length,
-      label: `Placing ${c.name} on A3 sheet ${Math.floor(i / 9) + 1}...`,
+      label: `Placing ${c.name} on A3 sheet ${sheetNumber} (${cols}×${rows})...`,
     });
 
-    if (i > 0 && i % 9 === 0) {
+    if (i > 0 && i % perPage === 0) {
       doc.addPage('a3', orientation);
     }
 
-    const slot = i % 9;
+    const slot = i % perPage;
     const col = slot % cols;
     const row = Math.floor(slot / cols);
     const cellX = marginMm + col * (cellW + gapMm);
@@ -677,7 +682,7 @@ export const exportA3PrintSheetPdf = async (
     if (showCropMarks) {
       doc.setDrawColor(140, 140, 140);
       doc.setLineWidth(0.2);
-      const m = 2.5;
+      const m = Math.min(2.5, Math.max(1, marginMm / 3));
       doc.line(drawX - m, drawY, drawX - 0.5, drawY);
       doc.line(drawX, drawY - m, drawX, drawY - 0.5);
       doc.line(drawX + drawW + 0.5, drawY, drawX + drawW + m, drawY);
@@ -691,6 +696,9 @@ export const exportA3PrintSheetPdf = async (
     await yieldToUi();
   }
 
-  const totalSheets = Math.ceil(candidates.length / 9);
-  savePdfAsBlob(doc, `SSF-A3-PRINT-SHEET-300DPI-${totalSheets}pages-${Date.now()}.pdf`);
+  const totalSheets = Math.ceil(candidates.length / perPage);
+  savePdfAsBlob(
+    doc,
+    `SSF-A3-${cols}x${rows}-${perPage}up-${totalSheets}pages-${Date.now()}.pdf`
+  );
 };

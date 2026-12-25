@@ -16,6 +16,7 @@ const BadgeTemplateTab = lazy(() => import('../tabs/BadgeTemplateTab'));
 const FormBuilderTab = lazy(() => import('../tabs/FormBuilderTab'));
 const EventsTab = lazy(() => import('../tabs/EventsTab'));
 const WhatsAppRemindersTab = lazy(() => import('../tabs/WhatsAppRemindersTab'));
+const BadgeExportTab = lazy(() => import('../tabs/BadgeExportTab'));
 
 function TabSkeleton() {
   return (
@@ -54,6 +55,8 @@ import {
   FolderKanban,
   Layers,
   MessageSquare,
+  Download,
+  Printer,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -68,10 +71,15 @@ export default function AdminDashboardPage() {
   const [eventsFormsOpen, setEventsFormsOpen] = useState(false);
   // "Templates" auto-expands whenever a template sub-item is active
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  // "Export" auto-expands when Badge Export is active
+  const [exportOpen, setExportOpen] = useState(false);
 
   useEffect(() => {
     if (activeTab === 'ticket-template' || activeTab === 'badge-template') {
       setTemplatesOpen(true);
+    }
+    if (activeTab === 'badge-export') {
+      setExportOpen(true);
     }
   }, [activeTab]);
 
@@ -223,6 +231,23 @@ export default function AdminDashboardPage() {
           label: 'Badge Template Design',
           subtitle: 'ID badge layout & photo',
           icon: BadgeCheck,
+        },
+      ],
+    },
+    {
+      type: 'group',
+      key: 'export',
+      label: 'Export',
+      subtitle: 'Print sheets & downloads',
+      icon: Download,
+      isOpen: exportOpen,
+      onToggle: () => setExportOpen((prev) => !prev),
+      children: [
+        {
+          id: 'badge-export',
+          label: 'Badge Export',
+          subtitle: 'A3 layouts (2×3, 3×3, custom)',
+          icon: Printer,
         },
       ],
     },
@@ -461,6 +486,7 @@ export default function AdminDashboardPage() {
                 {activeTab === 'form-builder' && <FormBuilderTab />}
                 {activeTab === 'ticket-template' && <TicketTemplateTab />}
                 {activeTab === 'badge-template' && <BadgeTemplateTab />}
+                {activeTab === 'badge-export' && <BadgeExportTab />}
               </Suspense>
             </div>
           </main>
